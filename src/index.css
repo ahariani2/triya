@@ -1,0 +1,181 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Lato:wght@400;700;900&family=Frank+Ruhl+Libre:wght@300;400;500;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Poppins', sans-serif;
+  }
+  
+  body {
+    background-color: #FDFBF9; /* Warm Linen base backdrop */
+    color: #2B201D; /* Rich dark cocoa typography for premium contrast */
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: #B8725C; /* Boho Terracotta header accent */
+    font-family: 'Frank Ruhl Libre', serif;
+    font-weight: 300;
+  }
+}
+
+/* Custom layout modules & custom animations */
+.glass-nav {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(253, 251, 249, 0.85); /* transparentized Linen */
+  border-bottom: 1px solid rgba(233, 222, 196, 0.4); /* muted Oatmeal border */
+}
+
+/* --- LOGO SCROLLBAR / TICKER STYLES --- */
+.logo-slider {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  margin: 40px 0;
+  display: flex;
+  align-items: center;
+}
+.logo-track {
+  display: flex;
+  width: max-content;
+  animation: scroll 60s linear infinite;
+}
+.logo-slide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 80px; /* Desktop spacing */
+}
+.logo-slide img {
+  max-height: 35px;
+  max-width: 130px;
+  filter: grayscale(100%) opacity(0.5);
+  transition: 0.4s;
+}
+
+/* --- ANIMATION --- */
+@keyframes scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* --- MOBILE ONLY: TIGHTEN GAPS --- */
+@media (max-width: 736px) {
+  .logo-slide {
+    padding: 0 30px; /* Shrunk from 40px to 15px for mobile */
+  }
+  .logo-slide img {
+    max-height: 25px; /* Slightly smaller logos for mobile screens */
+  }
+  .logo-track {
+    animation-duration: 30s; /* Faster scroll for shorter mobile track */
+  }
+}
+
+/* --- REVIEWS STYLES --- */
+.review-viewport {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  gap: 30px;
+  padding: 50px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #B8725C transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.review-viewport::-webkit-scrollbar { height: 6px; }
+.review-viewport::-webkit-scrollbar-track { background: rgba(43, 32, 29, 0.03); }
+.review-viewport::-webkit-scrollbar-thumb { background: #B8725C; border-radius: 10px; }
+
+.review-card {
+  flex: 0 0 500px;
+  scroll-snap-align: center;
+  background: #FFFFFF;
+  padding: 40px;
+  border-radius: 20px; /* softer organic radius */
+  border: 1px solid rgba(233, 222, 196, 0.6); /* delicate Oatmeal border */
+  border-left: 6px solid #B8725C; /* earthy terracotta left highlight */
+  box-shadow: 0 16px 36px rgba(43, 32, 29, 0.07), 0 4px 12px rgba(184, 114, 92, 0.06); /* elevated warm boho glow */
+  display: flex;
+  flex-direction: column;
+}
+
+/* Ensure the last card has some breathing room */
+.review-card:last-child { margin-right: 50px; }
+
+.review-text {
+  font-family: 'Frank Ruhl Libre', serif;
+  font-style: italic;
+  font-size: 1.25rem;
+  color: #2B201D;
+  line-height: 1.8;
+  margin-bottom: 30px;
+}
+
+.review-author {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #AA6767;
+  margin-top: auto;
+}
+
+@media (max-width: 736px) {
+  .review-card { flex: 0 0 88%; padding: 30px; }
+  .review-text { font-size: 1.1rem; }
+  .review-viewport { gap: 15px; padding: 20px 10px; }
+  .review-card:last-child { margin-right: 20px; }
+}
+
+/* Custom scrollbar for global pages */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FDFBF9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #E9DEC4;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B8725C;
+}
+
+/* Iframe container */
+.iframe-container {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding-top: 100%; /* Aspect Ratio 1:1 for mobile */
+}
+
+@media (min-width: 768px) {
+  .iframe-container {
+    padding-top: 75%; /* Aspect Ratio 4:3 for desktop */
+  }
+}
+
+.iframe-container iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
