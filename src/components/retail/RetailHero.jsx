@@ -3,7 +3,7 @@ import retailHeroImg from '../../assets/retail_hero.png';
 
 function RetailHero() {
   return (
-    <section className="relative min-h-screen flex items-center justify-center pt-24 pb-16 bg-[#FDFBF9] overflow-hidden">
+    <section className="relative min-h-screen flex items-center justify-center pt-28 pb-16 bg-[#FDFBF9] overflow-hidden">
       {/* Background Aesthetic Splashes */}
       <div className="absolute top-0 right-0 w-[45vw] h-[45vw] rounded-full bg-[#F4ECE1] opacity-60 blur-3xl -translate-y-1/3 translate-x-1/4 z-0"></div>
       <div className="absolute bottom-0 left-0 w-[35vw] h-[35vw] rounded-full bg-[#E9DEC4] opacity-20 blur-3xl translate-y-1/4 -translate-x-1/4 z-0"></div>
@@ -30,6 +30,13 @@ function RetailHero() {
             <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
               <a
                 href="#shop"
+                onClick={(e) => {
+                  e.preventDefault();
+                  const element = document.getElementById('shop');
+                  if (element) {
+                    element.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
                 className="inline-flex justify-center items-center px-8 py-3.5 bg-[#B8725C] hover:bg-[#AA6767] text-white font-medium rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 text-sm uppercase tracking-wider"
               >
                 Explore Collection

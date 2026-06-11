@@ -1,49 +1,84 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, X, ShoppingBag } from 'lucide-react';
+import logoImg from '../../assets/logo.svg';
 
 function RetailNavbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
+    const handleScrollListener = () => {
       if (window.scrollY > 20) {
         setIsScrolled(true);
       } else {
         setIsScrolled(false);
       }
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScrollListener);
+    return () => window.removeEventListener('scroll', handleScrollListener);
   }, []);
+
+  const handleScroll = (e, id) => {
+    e.preventDefault();
+    const element = document.getElementById(id);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+    setIsOpen(false); // Close mobile menu if open
+  };
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-      isScrolled ? 'glass-nav py-3' : 'bg-transparent py-5'
+      isScrolled ? 'glass-nav py-1.5' : 'bg-transparent py-2.5'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-12">
+        <div className="flex items-center justify-between h-16 md:h-18">
           {/* Logo Brand Brand */}
           <div className="flex-shrink-0">
-            <a href="#" className="flex items-center gap-2">
-              <span className="font-serif text-2xl font-light tracking-wide text-[#B8725C] hover:text-[#AA6767] transition-colors duration-300">
-                Triya <span className="font-normal font-sans text-sm uppercase tracking-[0.2em] text-[#AA6767]">Designs</span>
-              </span>
+            <a 
+              href="#" 
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="flex items-center"
+            >
+              <img 
+                src={logoImg} 
+                alt="Triya Designs brand logo" 
+                className="h-[44px] md:h-[50px] w-auto transform hover:scale-102 transition-transform duration-300"
+              />
             </a>
           </div>
 
           {/* Desktop Nav Items */}
           <div className="hidden md:flex items-center gap-8">
-            <a href="#shop" className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300">
+            <a 
+              href="#shop" 
+              onClick={(e) => handleScroll(e, 'shop')}
+              className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
+            >
               Shop Collection
             </a>
-            <a href="#story" className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300">
+            <a 
+              href="#story" 
+              onClick={(e) => handleScroll(e, 'story')}
+              className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
+            >
               Our Story
             </a>
-            <a href="#reviews" className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300">
+            <a 
+              href="#reviews" 
+              onClick={(e) => handleScroll(e, 'reviews')}
+              className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
+            >
               Reviews
             </a>
-            <a href="#inquire" className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300">
+            <a 
+              href="#inquire" 
+              onClick={(e) => handleScroll(e, 'inquire')}
+              className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
+            >
               Custom Inquiries
             </a>
           </div>
@@ -77,28 +112,28 @@ function RetailNavbar() {
         <div className="flex flex-col gap-4 pt-2">
           <a
             href="#shop"
-            onClick={() => setIsOpen(false)}
+            onClick={(e) => handleScroll(e, 'shop')}
             className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
           >
             Shop Collection
           </a>
           <a
             href="#story"
-            onClick={() => setIsOpen(false)}
+            onClick={(e) => handleScroll(e, 'story')}
             className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
           >
             Our Story
           </a>
           <a
             href="#reviews"
-            onClick={() => setIsOpen(false)}
+            onClick={(e) => handleScroll(e, 'reviews')}
             className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
           >
             Reviews
           </a>
           <a
             href="#inquire"
-            onClick={() => setIsOpen(false)}
+            onClick={(e) => handleScroll(e, 'inquire')}
             className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
           >
             Custom Inquiries
@@ -115,5 +150,6 @@ function RetailNavbar() {
     </nav>
   );
 }
+
 
 export default RetailNavbar;
