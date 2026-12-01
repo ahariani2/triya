@@ -522,12 +522,26 @@ function BrowseHome() {
 
           {/* Subtle Storefront Help Bar */}
           <div className="mt-12 pt-6 border-t border-[#E9DEC4] flex flex-wrap items-center justify-between gap-4 text-xs text-[#2B201D]/70">
-            <Link
-              to="/order/lookup"
-              className="hover:text-[#B8725C] underline underline-offset-4 font-medium"
-            >
-              Track an existing order →
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                to="/order/lookup"
+                className="hover:text-[#B8725C] underline underline-offset-4 font-medium"
+              >
+                Track an existing order →
+              </Link>
+              <Link to="/faq" className="hover:text-[#B8725C] underline underline-offset-4">
+                FAQ
+              </Link>
+              <Link to="/policies/returns" className="hover:text-[#B8725C] underline underline-offset-4">
+                Shipping &amp; Returns
+              </Link>
+              <Link to="/policies/terms" className="hover:text-[#B8725C] underline underline-offset-4">
+                Terms
+              </Link>
+              <Link to="/policies/privacy" className="hover:text-[#B8725C] underline underline-offset-4">
+                Privacy
+              </Link>
+            </div>
             <button
               type="button"
               onClick={() => openSupportModal('Storefront')}

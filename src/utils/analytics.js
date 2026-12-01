@@ -2,18 +2,73 @@ import { logEvent } from 'firebase/analytics';
 import { analytics } from '../firebase';
 
 /**
- * Log a generic custom event to Firebase Analytics.
- * In development mode, logs events to the console for easy debugging.
- * 
- * @param {string} name - Event name (e.g., 'click_cta', 'form_submit')
- * @param {Object} [params] - Event parameters/metadata
+ * Respect Global Privacy Control (`navigator.globalPrivacyControl`) per TDD §5.2.
+ */
+export function isAnalyticsOptedOut() {
+  if (typeof navigator !== 'undefined' && navigator.globalPrivacyControl === true) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Strip `session_id` (and other sensitive checkout query params) from GA4 page paths/URLs.
+ */
+export function sanitizeAnalyticsUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) {
+    return '';
+  }
+  try {
+    const isAbsolute = /^https?:\/\//i.test(rawUrl);
+    const parsed = new URL(rawUrl, 'https://triyadesigns.com');
+    parsed.searchParams.delete('session_id');
+    parsed.searchParams.delete('email');
+    if (isAbsolute) {
+      return parsed.toString();
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return rawUrl.replace(/([?&])session_id=[^&#]*/gi, '').replace(/\?$/, '');
+  }
+}
+
+/**
+ * One-way opaque hash for GA4 `transaction_id` so raw `orderNumber` is never sent to GA4.
+ */
+export async function hashTransactionId(orderNumber) {
+  const input = String(orderNumber || '').trim();
+  if (!input) return '';
+
+  if (typeof globalThis.crypto?.subtle?.digest === 'function') {
+    const data = new TextEncoder().encode(`triya-ga4:${input}`);
+    const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 24);
+  }
+
+  // Deterministic non-reversible FNV-1a fallback for environments without WebCrypto subtle
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `tx_${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Log a generic custom event to Firebase Analytics (no-op when GPC is enabled).
  */
 export const trackEvent = (name, params = {}) => {
-  // Add timestamp and hostname to all events for context
+  if (isAnalyticsOptedOut()) {
+    return;
+  }
+
   const eventParams = {
     ...params,
-    hostname: window.location.hostname,
-    timestamp: new Date().toISOString()
+    hostname: typeof window !== 'undefined' ? window.location.hostname : 'unknown',
+    timestamp: new Date().toISOString(),
   };
 
   if (analytics) {
@@ -25,54 +80,39 @@ export const trackEvent = (name, params = {}) => {
     } catch (error) {
       console.error(`[Analytics Error] Failed to log event "${name}":`, error);
     }
-  } else {
-    if (import.meta.env.DEV) {
-      console.log(`%c[Analytics Dev Mock] ${name}`, 'color: #6B7280; font-style: italic;', eventParams);
-    }
+  } else if (import.meta.env.DEV) {
+    console.log(`%c[Analytics Dev Mock] ${name}`, 'color: #6B7280; font-style: italic;', eventParams);
   }
 };
 
 /**
- * Track page views (particularly useful for SPAs with HashRouter/BrowserRouter).
- * 
- * @param {string} pagePath - The relative path (e.g., '/business', '/rishta')
- * @param {string} [pageTitle] - The document/page title
+ * Track page views while stripping `session_id` from `page_path` and `page_location`.
  */
 export const trackPageView = (pagePath, pageTitle) => {
-  const title = pageTitle || document.title;
+  if (isAnalyticsOptedOut()) {
+    return;
+  }
+  const title = pageTitle || (typeof document !== 'undefined' ? document.title : '');
+  const href = typeof window !== 'undefined' ? window.location.href : '';
   trackEvent('page_view', {
-    page_path: pagePath,
+    page_path: sanitizeAnalyticsUrl(pagePath),
     page_title: title,
-    page_location: window.location.href
+    page_location: sanitizeAnalyticsUrl(href),
   });
 };
 
-/**
- * Track a Call-To-Action (CTA) or button click.
- * 
- * @param {string} ctaName - Name/Label of the button/CTA clicked
- * @param {string} section - Section of the page where the click occurred
- * @param {Object} [additionalParams] - Optional metadata (e.g., destination URL)
- */
 export const trackClick = (ctaName, section, additionalParams = {}) => {
   trackEvent('click_cta', {
     cta_name: ctaName,
     page_section: section,
-    ...additionalParams
+    ...additionalParams,
   });
 };
 
-/**
- * Track steps in form submissions (e.g., B2B quote form).
- * 
- * @param {string} formName - Identifier of the form (e.g., 'b2b_inquiry')
- * @param {string} step - The step or outcome (e.g., 'start', 'validation_error', 'success')
- * @param {Object} [additionalParams] - Form-related details (do not include sensitive PII)
- */
 export const trackFormSubmission = (formName, step, additionalParams = {}) => {
   trackEvent('form_submission', {
     form_name: formName,
     form_step: step,
-    ...additionalParams
+    ...additionalParams,
   });
 };

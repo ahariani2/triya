@@ -7,6 +7,8 @@ import BrowseHome from './pages/BrowseHome';
 import AdminOrdersPrototype from './pages/AdminOrdersPrototype';
 import OrderLookupPrototype from './pages/OrderLookupPrototype';
 import OrderSuccess from './pages/OrderSuccess';
+import FaqPage from './pages/FaqPage';
+import LegalPolicies from './pages/LegalPolicies';
 import AnalyticsTracker from './components/AnalyticsTracker';
 import LegacyHashRedirect from './components/LegacyHashRedirect';
 
@@ -58,6 +60,12 @@ function App() {
 
         {/* Post-Checkout Sanitized Order Receipt */}
         <Route path="/order/success" element={<OrderSuccess />} />
+
+        {/* Storefront FAQ & Draft Legal Policy Pages */}
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/policies/terms" element={<LegalPolicies policyKey="terms" />} />
+        <Route path="/policies/returns" element={<LegalPolicies policyKey="returns" />} />
+        <Route path="/policies/privacy" element={<LegalPolicies policyKey="privacy" />} />
       </Routes>
     </Router>
   );

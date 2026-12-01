@@ -204,4 +204,19 @@ test.describe('Triya Designs E-Commerce Milestone 1 CUJs', () => {
       fullPage: false,
     });
   });
+
+  test('CUJ 8: FAQ (/faq) and Draft Legal Policy (/policies/returns) pages', async ({ page }) => {
+    await page.goto('/faq');
+    await expect(page.getByRole('heading', { name: 'Frequently Asked Questions' })).toBeVisible();
+    await expect(page.getByText(/flat \$4\.99/i)).toBeVisible();
+
+    await page.getByRole('link', { name: /Shipping & Returns/i }).click();
+    await expect(page.getByRole('heading', { name: 'Shipping & Return Policy' })).toBeVisible();
+    await expect(page.getByText(/Draft for Owner Review/i)).toBeVisible();
+
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '08-faq-and-policies.png'),
+      fullPage: false,
+    });
+  });
 });
