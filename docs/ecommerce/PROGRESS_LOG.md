@@ -145,6 +145,19 @@
   - `npm test`: `51/51 passed` across 12 test files
   - `npm run build`: `0 errors` (`vite build` succeeded in 3.61s)
 
+### 2026-11-30 — Milestone 5 Prep (Branch `feat/ecommerce-checkout-m5-prep`): Dry-Run Sheet Migration & `submitB2BQuote`
+- **Status:** `DONE` (Dry-Run + Emulator + Unit Verified; live B2B `quotes/` and `functions/index.js` untouched)
+- **Commit SHA:** `0414422` (`feat(m5-prep): add dry-run Sheet migration script and submitB2BQuote handler with emulator tests`)
+- **Files Created:**
+  - `scripts/migrate-sheet-to-firestore.mjs` (dry-run default, strict `ProductDocSchema` validation, MoCRA topical-oil warning flag)
+  - `functions/ecommerce/submitB2BQuote.js` (rate-limited, Zod-validated, strict `triya-designs` Firebase Storage URL host verification + FCM alert)
+  - `tests/unit/migrateSheet.test.js`, `tests/rules/ecommerce.m5.test.js`
+- **Verification Results:**
+  - `npm run test:rules`: `24/24 passed` across 5 Firestore Emulator test suites
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `52/52 passed` across 13 test files
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.52s)
+
 ---
 
 ## Open Questions & Decisions for Human Review
@@ -153,3 +166,10 @@
    - Per `AGENT_HANDOFF_M1.md` Task 3 & TDD §5.1, `firestore.rules` now sets `match /mail/{id} { allow read, write: if false; }` while keeping `match /quotes/{document} { allow create: if true; ... }` open until Milestone 5B.
    - However, `src/components/Contact.jsx:278` currently still calls `addDoc(collection(db, 'mail'), ...)` from the browser during B2B quote submissions.
    - **Action needed before running `firebase deploy --only firestore:rules`:** Either keep `mail/` `allow create: if true;` until Milestone 5B cutover (`submitB2BQuote`), or migrate B2B email queueing to a server trigger first so live B2B notifications are not interrupted.
+2. **Shipping Policy Alignment (Prototype vs. TDD v2.1):**
+   - `shared/utils/money.js` and `functions/ecommerce/createCheckoutSession.js` follow TDD v2.1 / Task 2 defaults (**$4.99** flat shipping, free at **≥ $35.00**).
+   - Existing prototype store (`src/utils/prototypeStore.js`) still uses **$5.99** / **$50.00**. Confirm whether to unify the prototype storefront copy to `$4.99 / $35.00` before Trisha's demo.
+3. **Draft Legal Policy Pages (`/policies/terms`, `/policies/returns`, `/policies/privacy`):**
+   - All 3 pages currently display a `"Draft for Owner Review"` banner; Trisha + CPA/legal advisor should review sales tax permit status, topical oils MoCRA/insurance decision, and final-sale copy before live Stripe mode.
+4. **Cloud Functions v2 Entrypoint Wiring (`functions/index.js`):**
+   - All 11 ecommerce handlers in `functions/ecommerce/` are pure, dependency-injected, and emulator-tested, while `functions/index.js` remains 100% untouched. When ready to deploy to staging/test mode, add thin Firebase Functions v2 `onRequest`/`onDocumentCreated`/`onSchedule` wrappers with `defineSecret()` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `CRM_HMAC_PEPPER`) and App Check.
