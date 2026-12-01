@@ -1,4 +1,4 @@
-import { HashRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import RetailHome from './pages/RetailHome';
 import B2BHome from './pages/B2BHome';
 import RishtaHome from './pages/RishtaHome';
@@ -7,6 +7,7 @@ import BrowseHome from './pages/BrowseHome';
 import AdminOrdersPrototype from './pages/AdminOrdersPrototype';
 import OrderLookupPrototype from './pages/OrderLookupPrototype';
 import AnalyticsTracker from './components/AnalyticsTracker';
+import LegacyHashRedirect from './components/LegacyHashRedirect';
 
 function App() {
   // Check if we are running locally on your computer/network for design testing
@@ -19,6 +20,7 @@ function App() {
     // Tight public lock: force all live domains (including triya-designs.web.app) to ONLY show B2B portal
     return (
       <Router>
+        <LegacyHashRedirect />
         <AnalyticsTracker />
         <Routes>
           <Route path="*" element={<B2BHome />} />
@@ -29,6 +31,7 @@ function App() {
 
   return (
     <Router>
+      <LegacyHashRedirect />
       <AnalyticsTracker />
       <Routes>
         {/* Main Consumer Retail Hub */}
