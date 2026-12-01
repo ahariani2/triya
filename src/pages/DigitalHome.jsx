@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Search, Sparkles, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Download, Search, CheckCircle2 } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
 import { trackEvent, trackClick } from '../utils/analytics';

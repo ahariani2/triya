@@ -82,7 +82,7 @@ function ProductBrowser() {
   const [sortBy, setSortBy] = useState('popular');
   const [selectedListing, setSelectedListing] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [_error, setError] = useState(null);
   const [isOffline, setIsOffline] = useState(false);
   const [visibleCount, setVisibleCount] = useState(8);
 
