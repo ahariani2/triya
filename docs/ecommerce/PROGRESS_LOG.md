@@ -115,6 +115,23 @@
   - `npm run test:e2e`: `7/7 passed` (18.4s)
   - `npm run build`: `0 errors` (`vite build` succeeded in 3.41s)
 
+### 2026-11-30 — Milestone 3 (Branch `feat/ecommerce-checkout-m3`): Transactional Emails, Lookup/Support Handlers, FAQ/Legal Pages & GPC Analytics
+- **Status:** `DONE` (Emulator + Unit + E2E Verified; `functions/index.js` untouched until prod wiring)
+- **Commit SHAs:**
+  - `59ba17f` — `feat(comms): add Resend email templates, lookupOrder, submitSupportIssue, and rate limiter with emulator tests`
+  - `d2654f4` — `feat(legal): add FAQ, ToS, Returns, and Privacy pages plus GPC-compliant analytics`
+- **Files Created/Modified:**
+  - Created: `functions/ecommerce/rateLimit.js`, `functions/ecommerce/emailTemplates.js` (all 5 strictly transactional, HTML-escaped templates with deterministic `Idempotency-Key` headers), `functions/ecommerce/lookupOrder.js`, `functions/ecommerce/submitSupportIssue.js` (3/IP/hr rate limit, PII scrubber, Firestore-first persistence, 20/day Resend email circuit breaker + single daily digest warning), `tests/unit/emailTemplates.test.js`, `tests/rules/ecommerce.m3.test.js`, `src/pages/FaqPage.jsx`, `src/pages/LegalPolicies.jsx` (drafts flagged for owner/legal review), `tests/unit/analytics.test.js`
+  - Modified: `src/utils/analytics.js` (GPC opt-out check, `session_id` stripping, one-way hashed `transaction_id`), `src/App.jsx` (added `/faq`, `/policies/terms`, `/policies/returns`, `/policies/privacy`), `src/pages/BrowseHome.jsx` (linked FAQ & policies in storefront help bar), `tests/e2e/storefront.spec.js` (added CUJ 8)
+- **Visual Screenshot Captured:**
+  - `test-results/screenshots/08-faq-and-policies.png` — FAQ & Draft Legal Policy pages (`PASS`)
+- **Verification Results:**
+  - `npm run test:rules`: `17/17 passed` (`firestore.rules.test.js`: 8/8 + `ecommerce.m2.test.js`: 7/7 + `ecommerce.m3.test.js`: 2/2 against local Firestore Emulator)
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `50/50 passed` across 11 test files
+  - `npm run test:e2e`: `8/8 passed` (21.0s)
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.56s)
+
 ---
 
 ## Open Questions & Decisions for Human Review
