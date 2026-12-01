@@ -7,21 +7,102 @@
 ---
 
 ## Status Summary
-- [ ] Task 1: Test Harness & Tooling Setup (Vitest, RTL, Rules Unit Testing, Playwright, Emulators)
-- [ ] Task 2: Shared Zod Schemas (`shared/schemas/`) & Pure Business Logic (`shared/utils/`) + 100% Unit Tests
-- [ ] Task 3: Hardened `firestore.rules` & `firestore.indexes.json` + Security Rules Tests (Emulator-Only)
-- [ ] Task 4: Seed Script (`scripts/seed-emulator-catalog.mjs`) & Firestore Catalog Service
-- [ ] Task 5: Playwright E2E CUJ Simulations + Visual Screenshots (`test-results/screenshots/`)
-- [ ] Task 6 (Stretch): `BrowserRouter` Migration with Legacy Hash Fallback
+- [x] Task 1: Test Harness & Tooling Setup (Vitest, RTL, Rules Unit Testing, Playwright, Emulators)
+- [x] Task 2: Shared Zod Schemas (`shared/schemas/`) & Pure Business Logic (`shared/utils/`) + 100% Unit Tests
+- [x] Task 3: Hardened `firestore.rules` & `firestore.indexes.json` + Security Rules Tests (Emulator-Only)
+- [x] Task 4: Seed Script (`scripts/seed-emulator-catalog.mjs`) & Firestore Catalog Service
+- [x] Task 5: Playwright E2E CUJ Simulations + Visual Screenshots (`test-results/screenshots/`)
+- [x] Task 6 (Stretch): `BrowserRouter` Migration with Legacy Hash Fallback
 
 ---
 
 ## Execution Log
 
-*(Cloud agent: append dated entries below after each completed task with commit SHA, files changed, exact test results, and any open questions.)*
+### 2026-11-30 — Task 1: Test Harness & Tooling Setup
+- **Status:** `DONE`
+- **Commit SHA:** `3f68ea5` (`chore(test): configure vitest, rules-unit-testing, playwright, and firebase emulators`)
+- **Files Created/Modified:**
+  - Created: `vitest.config.js`, `vitest.rules.config.js`, `playwright.config.js`, `tests/setup.js`, `tests/unit/harness.test.js`
+  - Modified: `package.json`, `package-lock.json`, `firebase.json` (emulators block + TDD §5.2 CSP/HSTS/X-Frame-Options/Referrer-Policy headers), `eslint.config.js` (added Node/test globals, ignored generated artifacts & legacy `functions/`), `src/components/retail/ProductBrowser.jsx`, `src/pages/DigitalHome.jsx`, `src/pages/RishtaHome.jsx` (removed pre-existing unused bindings so `npm run lint` exits 0)
+- **Verification Results:**
+  - `npm run lint`: 0 errors (5 pre-existing React hooks warnings in `Hero.jsx` and `ProductBrowser.jsx`)
+  - `npm test`: `1/1 passed` (`tests/unit/harness.test.js`)
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.59s)
+  - `npx playwright install chromium`: completed cleanly
+
+### 2026-11-30 — Task 2: Shared Zod Schemas & Pure Business Logic
+- **Status:** `DONE`
+- **Commit SHA:** `227b144` (`feat(schemas): add TDD v2.1 Zod schemas, domain utils, and 100% unit tests`)
+- **Files Created:**
+  - `shared/schemas/enums.js`, `shared/schemas/product.js`, `shared/schemas/order.js`
+  - `shared/utils/money.js`, `shared/utils/orderNumber.js`, `shared/utils/sanitize.js`, `shared/utils/stateMachine.js`
+  - `tests/unit/schemas.test.js`, `tests/unit/money.test.js`, `tests/unit/orderNumber.test.js`, `tests/unit/sanitize.test.js`, `tests/unit/stateMachine.test.js`
+- **Verification Results:**
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `36/36 passed` across 6 test files
+  - `npx vitest run --coverage`: `100%` statements, `100%` functions, `100%` lines (`95.21%` branches) across all `shared/schemas/` and `shared/utils/`
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.30s)
+
+### 2026-11-30 — Task 3: Hardened `firestore.rules` & `firestore.indexes.json`
+- **Status:** `DONE`
+- **Commit SHA:** `c8cad63` (`feat(security): add TDD v2.1 firestore.rules, indexes, and rules unit tests`)
+- **Files Created/Modified:**
+  - Created: `firestore.indexes.json` (all 6 TDD §2.6 indexes: 4 composite + 2 single-field overrides), `tests/rules/firestore.rules.test.js`
+  - Modified: `firestore.rules` (TDD §5.1 rules with `isAdmin()` claim + verified email guard; preserved live B2B `quotes/` create rule untouched), `firebase.json` (wired `firestore.indexes.json`)
+- **Verification Results:**
+  - `npm run test:rules`: `8/8 passed` against local Firestore Emulator (`demo-triya-designs`)
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `36/36 passed`
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.27s)
+
+### 2026-11-30 — Task 4: Seed Script & Storefront Catalog Integration
+- **Status:** `DONE`
+- **Commit SHA:** `35b791d` (`feat(catalog): add v2.1 emulator seed script and Firestore catalog service`)
+- **Files Created/Modified:**
+  - Created: `shared/data/seedCatalog.js` (8 Zod-validated Triya Designs SKUs covering directCheckout+externalListings, marketplace-only digital, hybrid physical+DIGITAL companion, multi-option variants with linked `mediaId` photos, `IN_STOCK` low-stock vs `MADE_TO_ORDER`, `unitQuantity`), `scripts/seed-emulator-catalog.mjs`, `scripts/set-admin-claim.mjs`, `src/services/catalogService.js`, `tests/unit/catalogService.test.js`
+  - Modified: `src/firebase.js` (added `VITE_USE_EMULATORS=true` support for Firestore/Auth/Functions emulators without affecting prod), `src/pages/BrowseHome.jsx` (wired `catalogService` with graceful fallback + hybrid `DIGITAL` companion link), `package.json`, `package-lock.json` (`firebase-admin` devDependency)
+- **Verification Results:**
+  - `firebase emulators:exec --only firestore "node scripts/seed-emulator-catalog.mjs"`: `8/8` SKUs validated & seeded cleanly (`code 0`)
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `41/41 passed` across 7 test files
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.52s)
+
+### 2026-11-30 — Task 5: Playwright E2E Simulation Suite + Visual Screenshots
+- **Status:** `DONE`
+- **Commit SHA:** `4acb433` (`test(e2e): add Playwright CUJ simulations with visual screenshot capture`)
+- **Files Created/Modified:**
+  - Created: `tests/e2e/storefront.spec.js` (6 CUJ end-to-end tests)
+  - Modified: `src/pages/AdminOrdersPrototype.jsx` (added Printable Packing Slip modal with normal vs. gift mode hiding all prices), `src/pages/OrderLookupPrototype.jsx` (hardened shipping destination display to privacy-safe first name + City, State per TDD §4)
+- **Visual Screenshots Captured & Verified (`test-results/screenshots/`):**
+  - `test-results/screenshots/01-storefront.png` — Storefront browse, tag filters & hybrid `DIGITAL` companion link (`PASS`)
+  - `test-results/screenshots/02-variant-modal.png` — Multi-option variant selection, live photo swap, price update & personalization note (`PASS`)
+  - `test-results/screenshots/03-bag-free-shipping.png` — 1-click Add to Bag + free-shipping progress bar unlocked (`PASS`)
+  - `test-results/screenshots/04-order-lookup.png` — Privacy-safe Order Lookup status view (`PASS`)
+  - `test-results/screenshots/05-support-modal.png` — "Having issues?" support modal pre-filled with `Storefront` context (`PASS`)
+  - `test-results/screenshots/06-packing-slip-gift.png` — Printable Packing Slip in Gift Mode with all prices hidden (`PASS`)
+- **Verification Results:**
+  - `npm run test:e2e`: `6/6 passed` (16.7s)
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `41/41 passed` across 7 test files
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.27s)
+
+### 2026-11-30 — Task 6 (Stretch): `BrowserRouter` Migration with Legacy Hash Fallback
+- **Status:** `DONE`
+- **Commit SHA:** `d8d388d` (`feat(router): migrate HashRouter to BrowserRouter with legacy hash fallback`)
+- **Files Created/Modified:**
+  - Created: `src/utils/legacyHash.js`, `src/components/LegacyHashRedirect.jsx`, `tests/unit/legacyHashRedirect.test.jsx`
+  - Modified: `src/App.jsx` (migrated `HashRouter` → `BrowserRouter`, mounted `<LegacyHashRedirect />` handling `#/business`, `#/rishta`, `#/browse`, etc. on mount and `hashchange` while leaving normal `#anchor` links untouched and blocking `#//` open redirects)
+- **Verification Results:**
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `44/44 passed` across 8 test files
+  - `npm run test:e2e`: `6/6 passed` (18.1s — live Chromium verification of `/#/browse` redirecting seamlessly to `/browse`)
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.37s)
 
 ---
 
 ## Open Questions & Decisions for Human Review
 
-*(Log any ambiguities or blockers here rather than guessing.)*
+1. **Pre-Deploy Warning — `mail/` rule vs. live B2B `src/components/Contact.jsx:278`:**
+   - Per `AGENT_HANDOFF_M1.md` Task 3 & TDD §5.1, `firestore.rules` now sets `match /mail/{id} { allow read, write: if false; }` while keeping `match /quotes/{document} { allow create: if true; ... }` open until Milestone 5B.
+   - However, `src/components/Contact.jsx:278` currently still calls `addDoc(collection(db, 'mail'), ...)` from the browser during B2B quote submissions.
+   - **Action needed before running `firebase deploy --only firestore:rules`:** Either keep `mail/` `allow create: if true;` until Milestone 5B cutover (`submitB2BQuote`), or migrate B2B email queueing to a server trigger first so live B2B notifications are not interrupted.
