@@ -20,11 +20,15 @@ import PrototypeBar from '../components/prototype/PrototypeBar';
 import SimulatedStripeCheckout from '../components/prototype/SimulatedStripeCheckout';
 import SupportIssueModal from '../components/prototype/SupportIssueModal';
 import {
-  PROTOTYPE_PRODUCTS,
   formatCents,
   getProductVariant,
   getProductUnitPriceCents,
 } from '../data/prototypeCatalog';
+import {
+  adaptProductDocForStorefront,
+  fetchActiveCatalog,
+  getFallbackCatalogProducts,
+} from '../services/catalogService';
 import {
   FREE_SHIPPING_THRESHOLD_CENTS,
   PROTOTYPE_UPDATED_EVENT,
@@ -68,6 +72,9 @@ function getInventoryPill(product) {
 }
 
 function BrowseHome() {
+  const [catalogProducts, setCatalogProducts] = useState(() =>
+    getFallbackCatalogProducts().map(adaptProductDocForStorefront)
+  );
   const [selectedTag, setSelectedTag] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('popular');
@@ -90,6 +97,18 @@ function BrowseHome() {
   const [modalQty, setModalQty] = useState(1);
 
   useEffect(() => {
+    let active = true;
+    fetchActiveCatalog().then(({ products }) => {
+      if (active && Array.isArray(products) && products.length > 0) {
+        setCatalogProducts(products.map(adaptProductDocForStorefront));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const syncCart = () => setCart(getCart());
     window.addEventListener(PROTOTYPE_UPDATED_EVENT, syncCart);
     window.addEventListener('storage', syncCart);
@@ -101,7 +120,7 @@ function BrowseHome() {
 
   const allTags = useMemo(() => {
     const list = ['All'];
-    PROTOTYPE_PRODUCTS.forEach((item) => {
+    catalogProducts.forEach((item) => {
       (item.tags || []).forEach((tag) => {
         if (tag && !list.includes(tag)) {
           list.push(tag);
@@ -109,10 +128,10 @@ function BrowseHome() {
       });
     });
     return list;
-  }, []);
+  }, [catalogProducts]);
 
   const filteredProducts = useMemo(() => {
-    let result = [...PROTOTYPE_PRODUCTS];
+    let result = [...catalogProducts];
 
     if (selectedTag !== 'All') {
       result = result.filter((item) => (item.tags || []).includes(selectedTag));
@@ -139,7 +158,7 @@ function BrowseHome() {
     }
 
     return result;
-  }, [selectedTag, searchQuery, sortBy]);
+  }, [catalogProducts, selectedTag, searchQuery, sortBy]);
 
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
 
@@ -437,7 +456,7 @@ function BrowseHome() {
                             )}
                           </button>
 
-                          <div className="min-h-[28px] flex items-center justify-center gap-1.5 text-[11px] text-[#2B201D]/65">
+                          <div className="min-h-[28px] flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-[#2B201D]/65">
                             {marketplaceEntries.length > 0 && (
                               <>
                                 <span>Also on:</span>
@@ -457,6 +476,23 @@ function BrowseHome() {
                               </>
                             )}
                           </div>
+                          {product.digitalCompanionListing && (
+                            <div className="text-center">
+                              <a
+                                href={product.digitalCompanionListing.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-testid={`digital-companion-${product.sku}`}
+                                className="text-[11px] font-medium text-[#9A533E] hover:text-[#B8725C] underline underline-offset-2 inline-flex items-center gap-1"
+                              >
+                                <span>
+                                  {product.digitalCompanionListing.label ||
+                                    'Prefer to DIY? Get the digital file'}
+                                </span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          )}
                         </>
                       ) : (
                         <>
