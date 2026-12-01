@@ -6,6 +6,7 @@ import DigitalHome from './pages/DigitalHome';
 import BrowseHome from './pages/BrowseHome';
 import AdminOrdersPrototype from './pages/AdminOrdersPrototype';
 import OrderLookupPrototype from './pages/OrderLookupPrototype';
+import OrderSuccess from './pages/OrderSuccess';
 import AnalyticsTracker from './components/AnalyticsTracker';
 import LegacyHashRedirect from './components/LegacyHashRedirect';
 
@@ -54,6 +55,9 @@ function App() {
 
         {/* Customer Order Lookup (Localhost Prototype) */}
         <Route path="/order/lookup" element={<OrderLookupPrototype />} />
+
+        {/* Post-Checkout Sanitized Order Receipt */}
+        <Route path="/order/success" element={<OrderSuccess />} />
       </Routes>
     </Router>
   );

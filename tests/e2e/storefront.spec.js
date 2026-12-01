@@ -189,4 +189,19 @@ test.describe('Triya Designs E-Commerce Milestone 1 CUJs', () => {
       fullPage: false,
     });
   });
+
+  test('CUJ 7: Post-checkout /order/success sanitized receipt view', async ({ page }) => {
+    await page.goto('/order/success?session_id=cs_demo_confirmed');
+
+    await expect(page.getByText('Order Confirmed')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Thank you, Ananya!/i })).toBeVisible();
+    await expect(page.getByText(/Austin, TX/i)).toBeVisible();
+    // Privacy check: full street address never rendered
+    await expect(page.getByText('742 Cedar Grove Ln')).toHaveCount(0);
+
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '07-order-success.png'),
+      fullPage: false,
+    });
+  });
 });
