@@ -5,7 +5,14 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'test-results', 'playwright-report', 'functions']),
+  globalIgnores([
+    'dist',
+    'coverage',
+    'test-results',
+    'playwright-report',
+    'functions/index.js',
+    'functions/node_modules',
+  ]),
   {
     files: ['src/**/*.{js,jsx}'],
     extends: [
@@ -24,7 +31,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['shared/**/*.js', 'scripts/**/*.{js,mjs}', 'tests/**/*.{js,jsx}', '*.config.js'],
+    files: [
+      'shared/**/*.js',
+      'functions/ecommerce/**/*.js',
+      'scripts/**/*.{js,mjs}',
+      'tests/**/*.{js,jsx}',
+      '*.config.js',
+    ],
     extends: [js.configs.recommended],
     languageOptions: {
       globals: {
