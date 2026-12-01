@@ -132,6 +132,19 @@
   - `npm run test:e2e`: `8/8 passed` (21.0s)
   - `npm run build`: `0 errors` (`vite build` succeeded in 3.56s)
 
+### 2026-11-30 — Milestone 4 (Branch `feat/ecommerce-checkout-m4`): Admin Fulfillment, Refunds, DSAR, Overdue Cron, `onOrderCreated` & CSV Export
+- **Status:** `DONE` (Emulator + Unit Verified; `functions/index.js` untouched until prod wiring)
+- **Commit SHA:** `27ac249` (`feat(admin): add M4 fulfillment, refund, DSAR, overdue cron, onOrderCreated, and accounting CSV exporter with emulator tests`)
+- **Files Created:**
+  - `functions/ecommerce/adminAuth.js`, `functions/ecommerce/onOrderCreated.js` (idempotent CRM upsert via `countedOrderIds`, zero gift recipient address stored, 2 Resend emails, FCM push), `functions/ecommerce/adminUpdateFulfillment.js` (dispute 409 lock, server `trackingUrl`, 1-click FTC Delay Notice), `functions/ecommerce/adminIssueRefund.js` (transactional balance check, UUID lock, optional pre-ship restock), `functions/ecommerce/adminAnonymizeCustomer.js` (DSAR PII scrubber retaining financial/tax totals), `functions/ecommerce/checkOverdueOrders.js` (daily FTC 16 CFR 435 24h scan)
+  - `shared/utils/exportCsv.js` (formula-safe, street-address-free accounting CSV with Stripe fee net)
+  - `tests/unit/exportCsv.test.js`, `tests/rules/ecommerce.m4.test.js`
+- **Verification Results:**
+  - `npm run test:rules`: `22/22 passed` (`firestore.rules.test.js`: 8/8 + `ecommerce.m2.test.js`: 7/7 + `ecommerce.m3.test.js`: 2/2 + `ecommerce.m4.test.js`: 5/5 against local Firestore Emulator)
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `51/51 passed` across 12 test files
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.61s)
+
 ---
 
 ## Open Questions & Decisions for Human Review
