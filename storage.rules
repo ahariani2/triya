@@ -1,0 +1,11 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Only allow clients to upload logos and retrieve their own download URL.
+    // Explicitly block folder listing so no one can browse other uploads.
+    match /quotes/{allPaths=**} {
+      allow write, get: if true;
+      allow list: if false;
+    }
+  }
+}

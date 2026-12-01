@@ -1,5 +1,49 @@
 import React from 'react';
-import { Sparkles, Tag, Shirt } from 'lucide-react';
+import { Sparkles, Shirt } from 'lucide-react';
+
+const PeelingStickerIcon = ({ className }) => (
+  <svg 
+    className={className} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    {/* Subtle fold shadow */}
+    <path 
+      d="M 21 12 A 9 9 0 0 1 12 3" 
+      stroke="currentColor" 
+      strokeWidth="3"
+      className="opacity-15"
+    />
+    {/* Sticker Main Body */}
+    <path 
+      d="M 21 12 A 9 9 0 1 1 12 3 Z" 
+      fill="currentColor" 
+      fillOpacity="0.15" 
+      stroke="currentColor" 
+      strokeWidth="2" 
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    {/* Peeling/Folded Flap */}
+    <path 
+      d="M 21 12 A 9 9 0 0 1 12 3 Z" 
+      fill="currentColor" 
+      stroke="currentColor" 
+      strokeWidth="2" 
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    {/* Inner dashed boundary to look like a sticker border */}
+    <path 
+      d="M 19.5 12 A 7.5 7.5 0 1 1 12 4.5" 
+      stroke="currentColor" 
+      strokeWidth="1.2" 
+      strokeDasharray="2 2"
+      className="opacity-35"
+    />
+  </svg>
+);
 
 const PRODUCTS = [
   {
@@ -9,7 +53,7 @@ const PRODUCTS = [
     desc: 'Turn your logo into a celebratory moment. We precision-cut your brand shape from premium cardstock or glitter cardstock. Perfect for unboxing experiences and event tables.'
   },
   {
-    icon: <Tag className="h-8 w-8 text-triya-coral" />,
+    icon: <PeelingStickerIcon className="h-8 w-8 text-triya-coral" />,
     tag: 'APPLY',
     title: 'Decals',
     desc: 'High-quality vinyl for professional packaging. From micro-decals for product boxes to large-scale signage for events and storefronts. Durable, crisp, and easy to apply.'

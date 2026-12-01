@@ -1,5 +1,5 @@
 import React from 'react';
-import artisanStoryImg from '../../assets/artisan_story.png';
+import artisanStoryImg from '../../assets/artisan_story.webp';
 
 function ArtisanStory() {
   return (
@@ -24,6 +24,7 @@ function ArtisanStory() {
                   src={artisanStoryImg} 
                   alt="Artisan hands detail painting greeting cards" 
                   className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700"
+                  loading="lazy"
                 />
               </div>
 

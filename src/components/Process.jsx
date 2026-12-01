@@ -8,13 +8,13 @@ const STEPS = [
   },
   {
     number: '02',
-    title: 'The Design Audit',
-    desc: 'I personally review every logo to determine the best method: Die Cut (for bold, clean shapes) or Printed (for intricate details and gradients).'
+    title: 'The Design Consultation',
+    desc: 'We personally review every logo to determine the best method: Die Cut (for bold, clean shapes) or Printed (for intricate details and gradients).'
   },
   {
     number: '03',
     title: 'Digital Proof & Approval',
-    desc: "I'll send you a digital mockup showing exactly how your logo will look as a physical product before any manufacturing begins."
+    desc: "We'll send you a digital mockup showing exactly how your logo will look as a physical product before any manufacturing begins."
   },
   {
     number: '04',

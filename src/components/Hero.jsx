@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-import carousel0 from '../assets/carousel_0.jpg';
-import carousel2 from '../assets/carousel_2.jpg';
-import carousel3 from '../assets/carousel_3.jpg';
-import carousel4 from '../assets/carousel_4.jpg';
-import carousel6 from '../assets/carousel_6.png';
-import carousel7 from '../assets/carousel_7.jpg';
-import carousel8 from '../assets/carousel_8.jpg';
+import carousel0 from '../assets/carousel_0.webp';
+import carousel2 from '../assets/carousel_2.webp';
+import carousel3 from '../assets/carousel_3.webp';
+import carousel4 from '../assets/carousel_4.webp';
+import carousel6 from '../assets/carousel_6.webp';
+import carousel7 from '../assets/carousel_7.webp';
+import carousel8 from '../assets/carousel_8.webp';
 import carousel10 from '../assets/carousel_10.webp';
 
 const IMAGES = [
@@ -23,7 +23,23 @@ const IMAGES = [
 
 export default function Hero() {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [loadedSlides, setLoadedSlides] = useState([0]); // start with slide 0 loaded
   const [isHovered, setIsHovered] = useState(false);
+
+  useEffect(() => {
+    setLoadedSlides(prev => {
+      const nextIndex = (currentIndex + 1) % IMAGES.length;
+      const hasCurrent = prev.includes(currentIndex);
+      const hasNext = prev.includes(nextIndex);
+      
+      if (hasCurrent && hasNext) return prev;
+      
+      const newLoaded = [...prev];
+      if (!hasCurrent) newLoaded.push(currentIndex);
+      if (!hasNext) newLoaded.push(nextIndex);
+      return newLoaded;
+    });
+  }, [currentIndex]);
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
   const timerRef = useRef(null);
@@ -146,19 +162,24 @@ export default function Hero() {
                   >
                     {IMAGES.map((img, idx) => {
                       const isActive = idx === currentIndex;
+                      const isLoaded = loadedSlides.includes(idx);
                       return (
                         <div
                           key={idx}
-                          className="w-full h-full flex-shrink-0 overflow-hidden relative"
+                          className="w-full h-full flex-shrink-0 overflow-hidden relative bg-[#FDFBF9]"
                         >
-                          <img 
-                            src={img.src} 
-                            alt={img.alt} 
-                            className={`w-full h-full object-cover transform transition-transform duration-[6000ms] ease-out ${
-                              isActive ? 'scale-105' : 'scale-100'
-                            }`}
-                            loading={idx === 0 ? "eager" : "lazy"}
-                          />
+                          {isLoaded ? (
+                            <img 
+                              src={img.src} 
+                              alt={img.alt} 
+                              className={`w-full h-full object-cover transform transition-transform duration-[6000ms] ease-out ${
+                                isActive ? 'scale-105' : 'scale-100'
+                              }`}
+                              loading={idx === 0 ? "eager" : "lazy"}
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-[#FDFBF9] animate-pulse" />
+                          )}
                         </div>
                       );
                     })}

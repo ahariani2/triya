@@ -84,6 +84,7 @@ function ProductBrowser() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isOffline, setIsOffline] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(8);
 
   // Fetch product listings
   useEffect(() => {
@@ -191,10 +192,11 @@ function ProductBrowser() {
     }
 
     setFilteredListings(result);
+    setVisibleCount(8); // Reset pagination on category or search update
   }, [listings, selectedTag, searchQuery, sortBy]);
 
   return (
-    <section id="shop" className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FDFBF9] border-t border-[#E9DEC4]">
+    <section id="browse" className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FDFBF9] border-t border-[#E9DEC4]">
       <div className="max-w-7xl mx-auto">
         
         {/* Header Block */}
@@ -311,86 +313,113 @@ function ProductBrowser() {
           </div>
         ) : (
           /* High-Fidelity Active Product Grid */
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {filteredListings.map((listing, index) => (
-              <div
-                key={listing.title + index}
-                onClick={() => setSelectedListing(listing)}
-                className="group relative flex flex-col bg-white rounded-2xl overflow-hidden border border-[#E9DEC4] hover:shadow-xl hover:border-[#B8725C]/35 cursor-pointer transform hover:-translate-y-1 transition-all duration-300"
-              >
-                {/* Photo Display */}
-                <div className="relative w-full h-[180px] bg-[#FDFBF9] overflow-hidden">
-                  <img
-                    src={listing.imageUrl}
-                    alt={listing.shortenedTitle || listing.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  {/* Floating Best Seller Badge */}
-                  {listing.badge && (
-                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#B8725C] border border-[#E9DEC4] font-semibold text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm">
-                      {listing.badge}
-                    </div>
-                  )}
-                </div>
-
-                {/* Details text area */}
-                <div className="p-4 flex-grow flex flex-col justify-between">
-                  <div className="mb-4">
-                    <h3 className="font-serif text-[#B8725C] text-sm sm:text-base font-normal tracking-wide leading-snug line-clamp-1 group-hover:text-[#AA6767] transition-colors">
-                      {listing.shortenedTitle}
-                    </h3>
-                    <p className="text-xs text-[#2B201D] font-light mt-1.5 line-clamp-2 leading-relaxed">
-                      {listing.subtitle}
-                    </p>
+          <div>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {filteredListings.slice(0, visibleCount).map((listing, index) => (
+                <div
+                  key={listing.title + index}
+                  onClick={() => setSelectedListing(listing)}
+                  className="group relative flex flex-col bg-white rounded-2xl overflow-hidden border border-[#E9DEC4] hover:shadow-xl hover:border-[#B8725C]/35 cursor-pointer transform hover:-translate-y-1 transition-all duration-300"
+                >
+                  {/* Photo Display */}
+                  <div className="relative w-full h-[180px] bg-[#FDFBF9] overflow-hidden">
+                    <img
+                      src={listing.imageUrl}
+                      alt={listing.shortenedTitle || listing.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      loading="lazy"
+                    />
+                    {/* Floating Best Seller Badge */}
+                    {listing.badge && (
+                      <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#B8725C] border border-[#E9DEC4] font-semibold text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm">
+                        {listing.badge}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Shopping Actions HUD bar */}
-                  <div className="pt-3 border-t border-[#E9DEC4]/40 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
-                    <span className="text-[10px] font-semibold text-[#AA6767] uppercase tracking-wider flex items-center gap-1">
-                      <Info className="w-3 h-3 text-[#B8725C]/80" /> Shop:
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {listing.etsyLink && (
-                        <a
-                          href={listing.etsyLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-7 h-7 rounded-full bg-[#F16521]/10 flex items-center justify-center text-[#F16521] hover:bg-[#F16521] hover:text-white transition-all shadow-sm border border-[#F16521]/20"
-                          title="View on Etsy"
-                        >
-                          <span className="font-bold text-[10px]">Et</span>
-                        </a>
-                      )}
-                      {listing.amazonLink && (
-                        <a
-                          href={listing.amazonLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-7 h-7 rounded-full bg-[#FF9900]/10 flex items-center justify-center text-[#FF9900] hover:bg-[#FF9900] hover:text-white transition-all shadow-sm border border-[#FF9900]/20"
-                          title="View on Amazon"
-                        >
-                          <span className="font-bold text-[10px]">Az</span>
-                        </a>
-                      )}
-                      {listing.michaelsLink && (
-                        <a
-                          href={listing.michaelsLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-7 h-7 rounded-full bg-[#2E8B57]/10 flex items-center justify-center text-[#2E8B57] hover:bg-[#2E8B57] hover:text-white transition-all shadow-sm border border-[#2E8B57]/20"
-                          title="View on Michaels"
-                        >
-                          <span className="font-bold text-[10px]">Mc</span>
-                        </a>
-                      )}
+                  {/* Details text area */}
+                  <div className="p-4 flex-grow flex flex-col justify-between">
+                    <div className="mb-4">
+                      <h3 className="font-serif text-[#B8725C] text-sm sm:text-base font-normal tracking-wide leading-snug line-clamp-1 group-hover:text-[#AA6767] transition-colors">
+                        {listing.shortenedTitle}
+                      </h3>
+                      <p className="text-xs text-[#2B201D] font-light mt-1.5 line-clamp-2 leading-relaxed">
+                        {listing.subtitle}
+                      </p>
+                    </div>
+
+                    {/* Shopping Actions HUD bar */}
+                    <div className="pt-3 border-t border-[#E9DEC4]/40 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+                      <span className="text-[10px] font-semibold text-[#AA6767] uppercase tracking-wider flex items-center gap-1">
+                        <Info className="w-3 h-3 text-[#B8725C]/80" /> Shop:
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {listing.etsyLink && (
+                          <a
+                            href={listing.etsyLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center hover:scale-110 transition-all shadow-sm"
+                            title="View on Etsy"
+                          >
+                            <img 
+                              src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgMnHEM_czqumrqkrOc3rHteFx2lJxC7PF1NtA2Sj7wWa5p9KvCDwhJ_MdNl1Bcq8pTpJ2Wzk5Uu5wTSFyCs5vRD8z6ZuGQxYAinK6sROfV658qpkOMuaEqXQB6JOy8YLLyQr15qqb1F8PP3ftsNSv1Xjjx0PtZ8q2JRBwzDMTLnX1YuwP-YmapvS0dVfDb/s1600/Etsy%20Logo.png" 
+                              alt="Etsy Logo" 
+                              className="w-full h-full object-cover"
+                            />
+                          </a>
+                        )}
+                        {listing.amazonLink && (
+                          <a
+                            href={listing.amazonLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center hover:scale-110 transition-all shadow-sm"
+                            title="View on Amazon"
+                          >
+                            <img 
+                              src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjlIR0SAB3jtUQywGjoPyNdYu8QXjHGoshQ1_DzGfA3AWGsjAgH3LZsUQ6kFsHAyuuMjD6Ua5DyW9l6l-L_bNYOR9NwzpXUhi6uU1d5ZsRC3iYv9Jn9gtLVogDADnTJaWD7USRO52Q0ZtSaMg1Z7JQJWXmn9WR-D0zYeOIKPk94kjJU5GDY9tzSg64Lj_y2/s1600/Amazon%20Logo.png" 
+                              alt="Amazon Logo" 
+                              className="w-full h-full object-cover"
+                            />
+                          </a>
+                        )}
+                        {listing.michaelsLink && (
+                          <a
+                            href={listing.michaelsLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center hover:scale-110 transition-all shadow-sm"
+                            title="View on Michaels"
+                          >
+                            <img 
+                              src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEg__AD_hRG5KhCOV8Ii_iRDwW0vh9LH-a28a2NP1k9PVNmnF94deuclF0tsOd4BYXT1wqJR_EDh9jlmtuxFU7Z_WpkW9F93gFpzDflGu3Q0fnR4haT14P38WDMZHr6Y-Pfx0t3mkva-y6hZLvBOQGq5xX9TBkEpQhqYMQHoMtH1op1Rg11YdISVHRJQxBFY/s1600/Michaels%20Logo.png" 
+                              alt="Michaels Logo" 
+                              className="w-full h-full object-cover"
+                            />
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+
+            {/* Show More Actions Button */}
+            {filteredListings.length > visibleCount && (
+              <div className="flex justify-center mt-12">
+                <button
+                  onClick={() => setVisibleCount(prev => prev + 8)}
+                  className="inline-flex justify-center items-center gap-2 px-8 py-3.5 bg-white border border-[#E9DEC4] text-[#B8725C] hover:bg-[#B8725C] hover:text-white font-medium rounded-full shadow-sm hover:shadow-md transition-all duration-300 uppercase tracking-widest text-xs"
+                >
+                  Show More Creations &darr;
+                </button>
               </div>
-            ))}
+            )}
           </div>
-        )}
+        )
+}
 
         {/* Product Details Lightbox Modal overlay */}
         {selectedListing && (

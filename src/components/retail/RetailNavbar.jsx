@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Menu, X, ShoppingBag } from 'lucide-react';
-import logoImg from '../../assets/logo.svg';
+import { useState, useEffect } from 'react';
+import { Menu, X } from 'lucide-react';
+import logoImg from '../../assets/logo.webp';
 
-function RetailNavbar() {
+function RetailNavbar({ positionClass = 'fixed top-0 left-0 right-0 z-50' }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -28,8 +28,8 @@ function RetailNavbar() {
   };
 
   return (
-    <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-      isScrolled ? 'glass-nav py-1.5' : 'bg-transparent py-2.5'
+    <nav className={`${positionClass} transition-all duration-300 ${
+      isScrolled ? 'glass-nav py-1.5' : 'bg-[#FDFBF9]/80 backdrop-blur-sm py-2.5'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 md:h-18">
@@ -54,36 +54,47 @@ function RetailNavbar() {
           {/* Desktop Nav Items */}
           <div className="hidden md:flex items-center gap-8">
             <a 
-              href="#shop" 
-              onClick={(e) => handleScroll(e, 'shop')}
+              href="#" 
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                setIsOpen(false);
+              }}
               className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
             >
-              Shop Collection
+              Home
             </a>
             <a 
-              href="#story" 
-              onClick={(e) => handleScroll(e, 'story')}
+              href="#/business" 
               className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
             >
-              Our Story
+              Business Orders
             </a>
             <a 
-              href="#reviews" 
-              onClick={(e) => handleScroll(e, 'reviews')}
+              href="#browse" 
+              onClick={(e) => handleScroll(e, 'browse')}
               className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
             >
-              Reviews
+              Shop
             </a>
             <a 
-              href="#inquire" 
-              onClick={(e) => handleScroll(e, 'inquire')}
+              href="#contact" 
+              onClick={(e) => handleScroll(e, 'contact')}
               className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
             >
-              Custom Inquiries
+              Contact
+            </a>
+            <a 
+              href="https://triyadesigns.blogspot.com/search/label"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors duration-300"
+            >
+              Blog
             </a>
           </div>
 
-          {/* Cross-Link CTA (pointing to B2B confetti portal) */}
+          {/* Cross-Link CTA */}
           <div className="hidden md:flex items-center gap-4">
             <a 
               href="#/business" 
@@ -111,39 +122,45 @@ function RetailNavbar() {
       <div className={`md:hidden overflow-hidden transition-all duration-300 ${isOpen ? 'max-h-80 opacity-100 mt-2 border-b border-[#E9DEC4] bg-[#FDFBF9] px-4 pb-4' : 'max-h-0 opacity-0'}`}>
         <div className="flex flex-col gap-4 pt-2">
           <a
-            href="#shop"
-            onClick={(e) => handleScroll(e, 'shop')}
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              setIsOpen(false);
+            }}
             className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
           >
-            Shop Collection
-          </a>
-          <a
-            href="#story"
-            onClick={(e) => handleScroll(e, 'story')}
-            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
-          >
-            Our Story
-          </a>
-          <a
-            href="#reviews"
-            onClick={(e) => handleScroll(e, 'reviews')}
-            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
-          >
-            Reviews
-          </a>
-          <a
-            href="#inquire"
-            onClick={(e) => handleScroll(e, 'inquire')}
-            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
-          >
-            Custom Inquiries
+            Home
           </a>
           <a
             href="#/business"
             onClick={() => setIsOpen(false)}
-            className="inline-flex justify-center items-center gap-2 px-5 py-2.5 bg-[#B8725C] text-white text-xs font-semibold uppercase tracking-wider rounded-full hover:bg-[#AA6767] transition-all duration-300 w-full mt-2"
+            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
           >
-            Custom Confetti & B2B
+            Business Orders
+          </a>
+          <a
+            href="#browse"
+            onClick={(e) => handleScroll(e, 'browse')}
+            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
+          >
+            Shop
+          </a>
+          <a
+            href="#contact"
+            onClick={(e) => handleScroll(e, 'contact')}
+            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
+          >
+            Contact
+          </a>
+          <a
+            href="https://triyadesigns.blogspot.com/search/label"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setIsOpen(false)}
+            className="text-base font-medium text-[#2B201D] hover:text-[#B8725C] transition-colors py-1"
+          >
+            Blog
           </a>
         </div>
       </div>

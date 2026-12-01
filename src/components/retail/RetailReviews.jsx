@@ -2,20 +2,16 @@ import React from 'react';
 
 const RETAIL_REVIEWS = [
   {
-    text: "The eucalyptus origami garland is absolutely gorgeous! It added the perfect earthy elegance to my wedding backdrop and now hangs beautifully in our nursery. The folding is incredibly precise.",
-    author: "Sarah M. — Verified Etsy Buyer"
+    text: "Aliquet pretium amet vitae nascetur purus fringilla condimentum vulputate ac et magnis ac semper. Rhoncus dolor mauris mattis. Sed nunc tellus.",
+    author: "Olivia Dunham"
   },
   {
-    text: "These polymer clay arch earrings are so lightweight, and the Terracotta shade is gorgeous. I get compliments every single time I wear them! The brass highlights feel very high-end.",
-    author: "Elena R. — Verified Etsy Buyer"
+    text: "Varius urna leo ullamcorper nunc eget fusce diam velit auctor montes elit mi vivamus. Nunc dictum montes hendrerit dignissim dui. Nunc nascetur.",
+    author: "Henry Case"
   },
   {
-    text: "Used the digital wildflower SVG cut files on my Cricut to make custom party banners. The nodes were incredibly clean, grouped perfectly, and scaled up beautifully without any jagged lines.",
-    author: "Jessica K. — Digital DIY Buyer"
-  },
-  {
-    text: "Absolutely top-tier artisan craftsmanship. The hand-pressed botanical greeting cards have a lovely textured linen weight, and the gold-foil floral outlines look like a high-end art piece.",
-    author: "Marcus T. — Gift Shopper"
+    text: "Faucibus mus iaculis congue primis dis col tincidunt aliquam felis est porta morbi magnis. Suscipit non rhoncus justo. Primis varius libero id.",
+    author: "Alex Murphy"
   }
 ];
 

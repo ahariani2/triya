@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow B2B lead creations. Deny all public reading and editing.
+    match /quotes/{document} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+    
+    // Allow B2B email queue writes. Deny all public reading and editing.
+    match /mail/{document} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+  }
+}

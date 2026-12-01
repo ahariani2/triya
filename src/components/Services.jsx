@@ -1,4 +1,6 @@
 import React from 'react';
+import printedImg from '../assets/b2b_printed.webp';
+import dieCutImg from '../assets/b2b_die_cut.webp';
 
 export default function Services() {
   return (
@@ -22,7 +24,7 @@ export default function Services() {
             {/* Image container */}
             <div className="overflow-hidden rounded-organic-2xl mb-8 aspect-[4/3]">
               <img 
-                src="https://business.triyadesigns.com/assets/images/image03.jpg" 
+                src={printedImg} 
                 alt="Printed Custom Logo Confetti with intricate colors and shapes" 
                 className="w-full h-full object-cover transform hover:scale-103 transition-transform duration-500"
                 loading="lazy"
@@ -60,7 +62,7 @@ export default function Services() {
             {/* Image container */}
             <div className="overflow-hidden rounded-organic-2xl mb-8 aspect-[4/3]">
               <img 
-                src="https://business.triyadesigns.com/assets/images/image02.jpg" 
+                src={dieCutImg} 
                 alt="Die-Cut silhouette solid and glitter confetti shapes" 
                 className="w-full h-full object-cover transform hover:scale-103 transition-transform duration-500"
                 loading="lazy"
@@ -77,7 +79,7 @@ export default function Services() {
               </h3>
               <p className="font-sans text-base text-triya-espresso/80 leading-relaxed mb-8 flex-grow">
                 Best for bold, minimalist silhouette logos. 
-                We physically cut your logo's unique shape directly out of premium glitter or non-glitter cardstock for a premium look.
+                Your logo is cut out of premium glitter or non-glitter cardstock for a premium look.
               </p>
 
               {/* Etsy PDP Link */}
@@ -100,3 +102,4 @@ export default function Services() {
     </section>
   );
 }
+

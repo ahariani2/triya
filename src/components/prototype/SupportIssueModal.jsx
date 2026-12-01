@@ -1,0 +1,223 @@
+import { useState, useEffect } from 'react';
+import { X, CheckCircle2, LifeBuoy } from 'lucide-react';
+import { formatCents } from '../../data/prototypeCatalog';
+import {
+  getCart,
+  calculateCartTotals,
+  getRecentDiagnosticErrors,
+  registerDiagnosticErrorListeners,
+} from '../../utils/prototypeStore';
+
+const ISSUE_CONTEXTS = [
+  'Storefront',
+  'Product Details',
+  'Shopping Bag',
+  'Checkout',
+  'Order Lookup',
+  'Other',
+];
+
+function SupportIssueModal({
+  isOpen,
+  onClose,
+  defaultContext = 'Storefront',
+  orderNumber = '',
+}) {
+  const [contextArea, setContextArea] = useState(
+    ISSUE_CONTEXTS.includes(defaultContext) ? defaultContext : 'Storefront'
+  );
+  const [orderRef, setOrderRef] = useState(orderNumber || '');
+  const [email, setEmail] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    registerDiagnosticErrorListeners();
+  }, []);
+
+  if (!isOpen) return null;
+
+  const handleClose = () => {
+    setSubmitted(false);
+    setDescription('');
+    onClose();
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!description.trim()) return;
+
+    const cartTotals = calculateCartTotals(getCart());
+    const diagnosticPayload = {
+      contextArea,
+      orderNumber: orderRef.trim() || null,
+      email: email.trim() || null,
+      description: description.trim(),
+      diagnostics: {
+        route: window.location.hash || window.location.pathname,
+        timestamp: new Date().toISOString(),
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        userAgent: navigator.userAgent,
+        cartSummary: `${cartTotals.itemCount} item(s), ${formatCents(cartTotals.subtotalCents)}`,
+        recentErrors: getRecentDiagnosticErrors(),
+      },
+    };
+
+    // Stored in console for local prototype verification (no external network call)
+    console.info('[Triya Support Report]', diagnosticPayload);
+    setSubmitted(true);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Report an issue"
+    >
+      <div
+        className="bg-white rounded-3xl border border-[#E9DEC4] shadow-2xl max-w-md w-full overflow-hidden relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 py-5 bg-[#F4ECE1]/60 border-b border-[#E9DEC4] flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[#B8725C]">
+            <LifeBuoy className="w-4 h-4" />
+            <h2 className="font-serif text-lg font-normal text-[#B8725C]">
+              Having issues?
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-1.5 rounded-full bg-white hover:bg-[#FDFBF9] text-[#2B201D]/60 hover:text-[#2B201D] border border-[#E9DEC4]"
+            aria-label="Close support dialog"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {submitted ? (
+          <div className="p-7 text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-[#E8F3EC] text-[#1B4332] border border-[#B7D7C2] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-medium text-[#2B201D] leading-relaxed">
+              Thanks for letting us know! Your note has been sent to{' '}
+              <span className="font-semibold text-[#B8725C]">
+                support@triyadesigns.com
+              </span>
+              .
+            </p>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-6 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider transition-colors"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <div>
+              <label
+                htmlFor="support-context"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-[#3B2A22] mb-1.5"
+              >
+                Where did you run into an issue?
+              </label>
+              <select
+                id="support-context"
+                value={contextArea}
+                onChange={(e) => setContextArea(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FDFBF9] border border-[#E9DEC4] text-xs text-[#2B201D] focus:outline-none focus:border-[#B8725C]"
+              >
+                {ISSUE_CONTEXTS.map((ctx) => (
+                  <option key={ctx} value={ctx}>
+                    {ctx}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="support-email"
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-[#3B2A22] mb-1.5"
+                >
+                  Email (optional)
+                </label>
+                <input
+                  id="support-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FDFBF9] border border-[#E9DEC4] text-xs text-[#2B201D] focus:outline-none focus:border-[#B8725C]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="support-order"
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-[#3B2A22] mb-1.5"
+                >
+                  Order # (optional)
+                </label>
+                <input
+                  id="support-order"
+                  type="text"
+                  placeholder="ord_TR..."
+                  value={orderRef}
+                  onChange={(e) => setOrderRef(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FDFBF9] border border-[#E9DEC4] text-xs font-mono text-[#2B201D] focus:outline-none focus:border-[#B8725C]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="support-description"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-[#3B2A22] mb-1.5"
+              >
+                What happened?
+              </label>
+              <textarea
+                id="support-description"
+                rows={3}
+                required
+                placeholder="Tell us briefly what went wrong or what you expected..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FDFBF9] border border-[#E9DEC4] text-xs text-[#2B201D] focus:outline-none focus:border-[#B8725C]"
+              />
+            </div>
+
+            <p className="text-[11px] text-[#2B201D]/60 leading-relaxed">
+              Basic page &amp; browser details are included automatically to help us fix it faster.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-4 py-2.5 rounded-full border border-[#E9DEC4] hover:bg-[#F4ECE1] text-xs font-medium text-[#2B201D]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors"
+              >
+                Send Note
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default SupportIssueModal;

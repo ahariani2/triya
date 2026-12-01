@@ -1,21 +1,62 @@
-import React from 'react';
 import { HashRouter as Router, Routes, Route } from 'react-router-dom';
 import RetailHome from './pages/RetailHome';
 import B2BHome from './pages/B2BHome';
+import RishtaHome from './pages/RishtaHome';
+import DigitalHome from './pages/DigitalHome';
+import BrowseHome from './pages/BrowseHome';
+import AdminOrdersPrototype from './pages/AdminOrdersPrototype';
+import OrderLookupPrototype from './pages/OrderLookupPrototype';
+import AnalyticsTracker from './components/AnalyticsTracker';
 
 function App() {
+  // Check if we are running locally on your computer/network for design testing
+  const isLocalhost = 
+    window.location.hostname === 'localhost' || 
+    window.location.hostname === '127.0.0.1' || 
+    window.location.hostname.startsWith('192.168.'); // Allow mobile preview IP testing
+
+  if (!isLocalhost) {
+    // Tight public lock: force all live domains (including triya-designs.web.app) to ONLY show B2B portal
+    return (
+      <Router>
+        <AnalyticsTracker />
+        <Routes>
+          <Route path="*" element={<B2BHome />} />
+        </Routes>
+      </Router>
+    );
+  }
+
   return (
     <Router>
+      <AnalyticsTracker />
       <Routes>
         {/* Main Consumer Retail Hub */}
         <Route path="/" element={<RetailHome />} />
 
         {/* B2B Custom Confetti Portal */}
         <Route path="/business" element={<B2BHome />} />
+
+        {/* Indian Wedding & Cultural Festivals */}
+        <Route path="/rishta" element={<RishtaHome />} />
+
+        {/* SVG Cricut Cut-files DIY Shop */}
+        <Route path="/digital" element={<DigitalHome />} />
+
+        {/* High-fidelity Direct Checkout E-Commerce */}
+        <Route path="/browse" element={<BrowseHome />} />
+
+        {/* Trisha's Order Fulfillment Dashboard (Localhost Prototype) */}
+        <Route path="/admin/orders" element={<AdminOrdersPrototype />} />
+
+        {/* Customer Order Lookup (Localhost Prototype) */}
+        <Route path="/order/lookup" element={<OrderLookupPrototype />} />
       </Routes>
     </Router>
   );
 }
 
+
 export default App;
+
 

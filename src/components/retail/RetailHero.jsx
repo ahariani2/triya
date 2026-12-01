@@ -1,5 +1,5 @@
 import React from 'react';
-import retailHeroImg from '../../assets/retail_hero.png';
+import retailHeroImg from '../../assets/retail_hero.webp';
 
 function RetailHero() {
   return (
@@ -18,34 +18,27 @@ function RetailHero() {
             </span>
             
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif font-light text-[#B8725C] tracking-wide leading-[1.1] mb-6">
-              Handmade treasures, <br />
-              <span className="font-normal italic text-[#AA6767]">crafted for life's</span> <br />
-              beautiful moments.
+              Welcome to <br />
+              <span className="font-normal italic text-[#AA6767]">Triya Designs</span>
             </h1>
             
-            <p className="text-lg text-[#2B201D] font-light max-w-lg mb-8 leading-relaxed">
-              Discover unique artisan jewelry, hand-folded origami garlands, gold-foiled stationery, and instant digital design templates—all mindfully crafted by Trisha in Athens, Georgia.
+            <p className="text-lg text-[#5C5C5C] font-light max-w-lg mb-8 leading-relaxed">
+              Here at Triya, we offer a variety of products and services to meet your needs. Explore our subbrands below.
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
               <a
-                href="#shop"
+                href="#browse"
                 onClick={(e) => {
                   e.preventDefault();
-                  const element = document.getElementById('shop');
+                  const element = document.getElementById('browse');
                   if (element) {
                     element.scrollIntoView({ behavior: 'smooth' });
                   }
                 }}
                 className="inline-flex justify-center items-center px-8 py-3.5 bg-[#B8725C] hover:bg-[#AA6767] text-white font-medium rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 text-sm uppercase tracking-wider"
               >
-                Explore Collection
-              </a>
-              <a
-                href="#/business"
-                className="inline-flex justify-center items-center px-8 py-3.5 border border-[#B8725C] hover:bg-[#FDFBF9] text-[#B8725C] font-medium rounded-full transition-all duration-300 text-sm uppercase tracking-wider"
-              >
-                Custom Confetti & B2B
+                Shop now
               </a>
             </div>
             

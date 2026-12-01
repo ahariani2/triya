@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, X } from 'lucide-react';
-import logoImg from '../assets/logo.svg';
+import logoImg from '../assets/logo.webp';
 import { trackClick } from '../utils/analytics';
 
 export default function Navbar() {

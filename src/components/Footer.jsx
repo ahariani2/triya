@@ -11,10 +11,18 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} Triya Designs. All rights reserved.
           </p>
           <div className="flex space-x-6">
-            <a href="#" className="font-sans text-xs text-triya-espresso/60 hover:text-triya-coral transition-colors duration-250">
+            <a 
+              href="#/business" 
+              onClick={(e) => e.preventDefault()}
+              className="font-sans text-xs text-triya-espresso/60 hover:text-triya-coral transition-colors duration-250"
+            >
               Privacy Policy
             </a>
-            <a href="#" className="font-sans text-xs text-triya-espresso/60 hover:text-triya-coral transition-colors duration-250">
+            <a 
+              href="#/business" 
+              onClick={(e) => e.preventDefault()}
+              className="font-sans text-xs text-triya-espresso/60 hover:text-triya-coral transition-colors duration-250"
+            >
               Terms of Service
             </a>
           </div>
