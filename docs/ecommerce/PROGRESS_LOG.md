@@ -98,6 +98,23 @@
   - `npm run test:e2e`: `6/6 passed` (18.1s — live Chromium verification of `/#/browse` redirecting seamlessly to `/browse`)
   - `npm run build`: `0 errors` (`vite build` succeeded in 3.37s)
 
+### 2026-11-30 — Milestone 2 (Branch `feat/ecommerce-checkout-m2`): Checkout, Webhook, Receipt & OG Renderer
+- **Status:** `DONE` (Emulator + Unit + E2E Verified; `functions/index.js` untouched until prod wiring)
+- **Commit SHAs:**
+  - `207b368` — `feat(checkout): add createCheckoutSession, stripeWebhook, getOrderSummary, and ogMetaRenderer with emulator tests`
+  - `2d8ee17` — `feat(checkout): add /order/success receipt page with polling, localStorage scrub, and E2E test`
+- **Files Created/Modified:**
+  - Created: `functions/ecommerce/createCheckoutSession.js`, `functions/ecommerce/stripeWebhook.js`, `functions/ecommerce/getOrderSummary.js`, `functions/ecommerce/ogMetaRenderer.js`, `tests/rules/ecommerce.m2.test.js`, `src/pages/OrderSuccess.jsx`, `tests/unit/orderSuccess.test.jsx`
+  - Modified: `eslint.config.js` (enabled linting on `functions/ecommerce/**/*.js` while keeping legacy `functions/index.js` ignored), `src/App.jsx` (added `/order/success`), `tests/e2e/storefront.spec.js` (added CUJ 7)
+- **Visual Screenshot Captured:**
+  - `test-results/screenshots/07-order-success.png` — Sanitized `/order/success` receipt view (`PASS`)
+- **Verification Results:**
+  - `npm run test:rules`: `15/15 passed` (`firestore.rules.test.js`: 8/8 + `ecommerce.m2.test.js`: 7/7 against local Firestore Emulator)
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm test`: `46/46 passed` across 9 test files
+  - `npm run test:e2e`: `7/7 passed` (18.4s)
+  - `npm run build`: `0 errors` (`vite build` succeeded in 3.41s)
+
 ---
 
 ## Open Questions & Decisions for Human Review
