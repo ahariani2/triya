@@ -408,20 +408,16 @@ function OrderLookupPrototype() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div className="p-4 rounded-2xl bg-[#FDFBF9] border border-[#E9DEC4]">
                     <p className="text-[11px] font-semibold uppercase tracking-widest text-[#3B2A22] flex items-center gap-1.5 mb-2">
-                      <MapPin className="w-3.5 h-3.5 text-[#B8725C]" /> Shipping Address
+                      <MapPin className="w-3.5 h-3.5 text-[#B8725C]" /> Shipping Destination
                     </p>
                     <p className="text-xs font-semibold text-[#2B201D]">
-                      {matchedOrder.customerName}
+                      {(matchedOrder.customerName || '').split(' ')[0]}
                     </p>
                     <p className="text-xs text-[#2B201D]/75 mt-1 leading-relaxed">
-                      {matchedOrder.shippingAddress.line1}
-                      {matchedOrder.shippingAddress.line2
-                        ? `, ${matchedOrder.shippingAddress.line2}`
-                        : ''}
-                      <br />
-                      {matchedOrder.shippingAddress.city},{' '}
-                      {matchedOrder.shippingAddress.state}{' '}
-                      {matchedOrder.shippingAddress.postalCode}
+                      {matchedOrder.shippingAddress.city}, {matchedOrder.shippingAddress.state}
+                    </p>
+                    <p className="text-[11px] text-[#2B201D]/55 mt-1.5">
+                      Full street address hidden for your privacy.
                     </p>
                   </div>
 

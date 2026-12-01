@@ -14,6 +14,9 @@ import {
   Copy,
   ChevronDown,
   ChevronUp,
+  Printer,
+  Gift,
+  X,
 } from 'lucide-react';
 import PrototypeBar from '../components/prototype/PrototypeBar';
 import { formatCents } from '../data/prototypeCatalog';
@@ -141,6 +144,10 @@ function AdminOrdersPrototype() {
   // Accordion & Refund footer state
   const [isActivityOpen, setIsActivityOpen] = useState(false);
   const [confirmingRefundFor, setConfirmingRefundFor] = useState(null);
+
+  // Printable Packing Slip modal state (normal vs. gift mode hiding prices)
+  const [isPackingSlipOpen, setIsPackingSlipOpen] = useState(false);
+  const [isGiftSlipMode, setIsGiftSlipMode] = useState(false);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState('');
@@ -609,6 +616,17 @@ function AdminOrdersPrototype() {
                       {selectedOrder.orderId} · {formatDateTime(selectedOrder.createdAt)}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsGiftSlipMode(Boolean(selectedOrder.gift));
+                      setIsPackingSlipOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#FDFBF9] border border-[#D4C3B0] text-[#3B2A22] text-xs font-semibold transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#B8725C]" />
+                    <span>Packing Slip</span>
+                  </button>
                 </div>
 
                 <div className="p-6 space-y-6">
@@ -1128,6 +1146,162 @@ function AdminOrdersPrototype() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+        {/* Printable Packing Slip Modal (Normal vs. Gift Mode) */}
+        {isPackingSlipOpen && selectedOrder && (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs overflow-y-auto"
+            onClick={() => setIsPackingSlipOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Printable Packing Slip"
+          >
+            <div
+              className="bg-white rounded-3xl border border-[#E9DEC4] shadow-2xl max-w-xl w-full overflow-hidden my-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 py-4 bg-[#F4ECE1]/60 border-b border-[#E9DEC4] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-[#3B2A22]">
+                  <Printer className="w-4 h-4 text-[#B8725C]" />
+                  <h3 className="font-serif text-lg text-[#B8725C]">Printable Packing Slip</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsGiftSlipMode((prev) => !prev)}
+                    aria-pressed={isGiftSlipMode}
+                    data-testid="toggle-gift-mode"
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                      isGiftSlipMode
+                        ? 'bg-[#B8725C] text-white border-[#B8725C]'
+                        : 'bg-white text-[#3B2A22] border-[#D4C3B0] hover:bg-[#FDFBF9]'
+                    }`}
+                  >
+                    <Gift className="w-3.5 h-3.5" />
+                    <span>{isGiftSlipMode ? 'Gift Mode: ON (Prices Hidden)' : 'Gift Mode'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsPackingSlipOpen(false)}
+                    className="p-1.5 rounded-full bg-white hover:bg-[#FDFBF9] text-[#2B201D]/60 border border-[#E9DEC4]"
+                    aria-label="Close packing slip"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-5 text-xs text-[#2B201D]" data-testid="packing-slip-sheet">
+                <div className="flex items-start justify-between border-b border-[#E9DEC4] pb-4">
+                  <div>
+                    <p className="font-serif text-base text-[#B8725C]">Triya Designs</p>
+                    <p className="text-[11px] text-[#2B201D]/65">Handcrafted Party &amp; Event Decor</p>
+                  </div>
+                  <div className="text-right font-mono text-[11px]">
+                    <p className="font-semibold">{selectedOrder.orderId}</p>
+                    <p className="text-[#2B201D]/65">{formatDateTime(selectedOrder.createdAt)}</p>
+                  </div>
+                </div>
+
+                {isGiftSlipMode && (
+                  <div
+                    data-testid="gift-slip-banner"
+                    className="p-3.5 rounded-2xl bg-[#F5EFE6] border border-[#D4C3B0] flex items-start gap-2.5"
+                  >
+                    <Gift className="w-4 h-4 text-[#B8725C] flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-[#3B2A22]">Gift Order — Prices Hidden</p>
+                      <p className="text-[11px] text-[#2B201D]/75 mt-0.5">
+                        {selectedOrder.gift?.message || 'Enjoy your handcrafted gift from Triya Designs!'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#9A533E] mb-1">
+                    Ship To
+                  </p>
+                  <p className="font-semibold">{selectedOrder.customerName}</p>
+                  <p>{selectedOrder.shippingAddress?.line1}</p>
+                  {selectedOrder.shippingAddress?.line2 && <p>{selectedOrder.shippingAddress.line2}</p>}
+                  <p>
+                    {selectedOrder.shippingAddress?.city}, {selectedOrder.shippingAddress?.state}{' '}
+                    {selectedOrder.shippingAddress?.postalCode}
+                  </p>
+                </div>
+
+                <div className="border-t border-[#E9DEC4] pt-4 space-y-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#9A533E]">
+                    Items Included
+                  </p>
+                  {selectedOrder.items.map((item) => (
+                    <div
+                      key={item.lineKey}
+                      className="flex items-start justify-between gap-3 py-1.5 border-b border-[#E9DEC4]/50 last:border-b-0"
+                    >
+                      <div>
+                        <p className="font-semibold text-[#2B201D]">
+                          {item.quantity}× {item.title}
+                        </p>
+                        {item.variantLabel && (
+                          <p className="text-[11px] text-[#2B201D]/65">{item.variantLabel}</p>
+                        )}
+                        {item.personalizationNote && (
+                          <p className="text-[11px] text-[#92400E] mt-0.5">
+                            Note: “{item.personalizationNote}”
+                          </p>
+                        )}
+                      </div>
+                      {!isGiftSlipMode && (
+                        <span className="font-semibold whitespace-nowrap" data-testid="packing-slip-item-price">
+                          {formatCents(item.lineTotalCents)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {!isGiftSlipMode && (
+                  <div
+                    data-testid="packing-slip-totals"
+                    className="bg-[#FDFBF9] border border-[#E9DEC4] rounded-2xl p-4 space-y-1.5"
+                  >
+                    <div className="flex justify-between">
+                      <span>Subtotal</span>
+                      <span>{formatCents(selectedOrder.subtotalCents)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Shipping</span>
+                      <span>
+                        {selectedOrder.shippingCents === 0
+                          ? 'FREE'
+                          : formatCents(selectedOrder.shippingCents)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Tax</span>
+                      <span>{formatCents(selectedOrder.taxCents)}</span>
+                    </div>
+                    <div className="flex justify-between pt-2 border-t border-[#E9DEC4] font-bold text-[#B8725C]">
+                      <span>Total Paid</span>
+                      <span>{formatCents(selectedOrder.grandTotalCents)}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#9A533E] text-white text-xs font-semibold uppercase tracking-wider"
+                  >
+                    Print Slip
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </main>
