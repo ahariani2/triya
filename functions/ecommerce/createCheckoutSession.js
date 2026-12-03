@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Currency, CheckoutIntentStatus } from '../../shared/schemas/enums.js';
-import { ProductDocSchema } from '../../shared/schemas/product.js';
-import { CheckoutIntentSchema } from '../../shared/schemas/order.js';
+import { Currency, CheckoutIntentStatus } from '../shared/schemas/enums.js';
+import { ProductDocSchema } from '../shared/schemas/product.js';
+import { CheckoutIntentSchema } from '../shared/schemas/order.js';
 import {
   calculateShippingCents,
   calculateSubtotalCents,
-} from '../../shared/utils/money.js';
+} from '../shared/utils/money.js';
 
 export const SHIPPING_TAX_CODE = 'txcd_92010001';
 export const CHECKOUT_INTENT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -45,10 +45,49 @@ function makeHttpError(statusCode, message, details = undefined) {
   return err;
 }
 
+const PREVIEW_CHANNEL_HOST_REGEX = /^triya-designs--[a-z0-9-]+\.web\.app$/i;
+
+/**
+ * Validate redirect `origin` against an explicit allowlist to prevent open redirects:
+ * - https://triyadesigns.com
+ * - https://triya-designs.web.app
+ * - https://triya-designs--*.web.app
+ * - http://localhost:*
+ * - http://127.0.0.1:*
+ */
+export function isAllowedCheckoutOrigin(origin) {
+  if (typeof origin !== 'string' || !origin.trim()) return false;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (parsed.username || parsed.password) return false;
+  if (parsed.pathname !== '/' || parsed.search || parsed.hash) return false;
+  if (parsed.origin !== origin) return false;
+
+  if (parsed.protocol === 'https:') {
+    if (parsed.port) return false;
+    return (
+      parsed.hostname === 'triyadesigns.com' ||
+      parsed.hostname === 'triya-designs.web.app' ||
+      PREVIEW_CHANNEL_HOST_REGEX.test(parsed.hostname)
+    );
+  }
+
+  if (parsed.protocol === 'http:') {
+    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  }
+
+  return false;
+}
+
 /**
  * Pure, dependency-injected `createCheckoutSession` handler (TDD v2.1 §4).
- * Validates payload via Zod, verifies authoritative Firestore product/variant price & stock,
- * persists a 7-day TTL `checkout_intents/{intentId}` doc, and creates a Stripe Hosted Checkout Session.
+ * Validates payload & origin, verifies authoritative Firestore product/variant price & stock,
+ * persists a 7-day TTL `checkout_intents/{intentId}` doc BEFORE creating the Stripe Session,
+ * and updates `stripeSessionId` after Stripe returns.
  */
 export async function handleCreateCheckoutSession({
   body,
@@ -57,6 +96,10 @@ export async function handleCreateCheckoutSession({
   origin = 'https://triyadesigns.com',
   nowMs = Date.now(),
 }) {
+  if (!isAllowedCheckoutOrigin(origin)) {
+    throw makeHttpError(400, `Disallowed checkout origin: ${String(origin)}`);
+  }
+
   const parsedReq = CreateCheckoutRequestSchema.safeParse(body);
   if (!parsedReq.success) {
     throw makeHttpError(400, 'Invalid checkout payload', parsedReq.error.issues);
@@ -181,6 +224,25 @@ export async function handleCreateCheckoutSession({
   const shippingCents = calculateShippingCents(subtotalCents);
   const intentId = `int_${randomUUID().replace(/-/g, '')}`;
   const expiresAtEpochSec = Math.floor(nowMs / 1000) + STRIPE_SESSION_EXPIRY_SECONDS;
+  const createdAt = new Date(nowMs);
+  const expiresAt = new Date(nowMs + CHECKOUT_INTENT_TTL_MS);
+
+  const intentDoc = CheckoutIntentSchema.parse({
+    intentId,
+    status: CheckoutIntentStatus.OPEN,
+    currency: Currency.USD,
+    subtotalCents,
+    shippingCents,
+    items: snapshotItems,
+    ...(gift ? { gift } : {}),
+    policyVersion,
+    createdAt,
+    expiresAt,
+  });
+
+  // Persist intent BEFORE calling Stripe so a Firestore write failure never orphans a live Stripe session
+  const intentRef = db.collection('checkout_intents').doc(intentId);
+  await intentRef.set(intentDoc);
 
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
@@ -214,24 +276,7 @@ export async function handleCreateCheckoutSession({
     cancel_url: `${origin}/browse?checkout=cancelled`,
   });
 
-  const createdAt = new Date(nowMs);
-  const expiresAt = new Date(nowMs + CHECKOUT_INTENT_TTL_MS);
-
-  const intentDoc = CheckoutIntentSchema.parse({
-    intentId,
-    stripeSessionId: session.id,
-    status: CheckoutIntentStatus.OPEN,
-    currency: Currency.USD,
-    subtotalCents,
-    shippingCents,
-    items: snapshotItems,
-    ...(gift ? { gift } : {}),
-    policyVersion,
-    createdAt,
-    expiresAt,
-  });
-
-  await db.collection('checkout_intents').doc(intentId).set(intentDoc);
+  await intentRef.update({ stripeSessionId: session.id });
 
   return {
     intentId,

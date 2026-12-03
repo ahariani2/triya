@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import OrderSuccess from '../../src/pages/OrderSuccess';
+import { createSimulatedOrder, resetPrototypeStore } from '../../src/utils/prototypeStore';
 
 describe('OrderSuccess (/order/success)', () => {
   it('polls confirming -> confirmed, renders sanitized receipt, and scrubs personalizationNote from localStorage', async () => {
@@ -76,5 +77,39 @@ describe('OrderSuccess (/order/success)', () => {
       expect(screen.getByText(/Receipt link expired/i)).toBeInTheDocument();
     });
     expect(screen.getByRole('link', { name: /Go to Order Lookup/i })).toBeInTheDocument();
+  });
+
+  it('loads matching local simulated order from prototypeStore by stripeSessionId', async () => {
+    resetPrototypeStore();
+    const order = createSimulatedOrder({
+      customerName: 'Priya Nair',
+      customerEmail: 'priya.nair@example.com',
+      shippingAddress: {
+        line1: '412 Maple Ridge Ave',
+        line2: 'Apt 2A',
+        city: 'Seattle',
+        state: 'WA',
+        postalCode: '98101',
+        country: 'US',
+      },
+      cart: [{ sku: 'TR-CONF-GRAD', variantId: null, quantity: 1, personalizationNote: '' }],
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={[`/order/success?session_id=${encodeURIComponent(order.stripeSessionId)}`]}
+      >
+        <Routes>
+          <Route path="/order/success" element={<OrderSuccess pollIntervalMs={10} />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Thank you, Priya!/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(new RegExp(order.orderId))).toBeInTheDocument();
+    expect(screen.getByText(/Seattle, WA/)).toBeInTheDocument();
+    expect(screen.queryByText(/412 Maple Ridge Ave/)).not.toBeInTheDocument();
   });
 });

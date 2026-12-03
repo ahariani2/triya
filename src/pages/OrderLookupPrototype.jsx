@@ -23,6 +23,10 @@ import {
   findOrderForLookup,
   PROTOTYPE_UPDATED_EVENT,
 } from '../utils/prototypeStore';
+import {
+  isLiveBackendEnabled,
+  lookupOrder,
+} from '../services/ecommerceApi';
 
 const PROGRESS_STEPS = [
   { key: 'placed', label: 'Order Placed', icon: Clock },
@@ -76,7 +80,53 @@ function formatDate(isoString) {
   }
 }
 
+function mapApiFulfillmentStatus(status) {
+  switch ((status || '').toUpperCase()) {
+    case 'PACKED':
+      return 'processing';
+    case 'SHIPPED':
+      return 'shipped';
+    case 'DELIVERED':
+      return 'delivered';
+    case 'CANCELLED':
+      return 'cancelled';
+    case 'NEW':
+    default:
+      return 'unfulfilled';
+  }
+}
+
+function normalizeLiveLookupOrder(apiOrder) {
+  if (!apiOrder) return null;
+  const shipments = Array.isArray(apiOrder.shipments) ? apiOrder.shipments : [];
+  const latestShipment = shipments.length > 0 ? shipments[shipments.length - 1] : null;
+
+  return {
+    orderId: apiOrder.orderNumber,
+    paymentStatus: (apiOrder.paymentStatus || 'PAID').toLowerCase(),
+    fulfillmentStatus: mapApiFulfillmentStatus(apiOrder.fulfillmentStatus),
+    isGift: Boolean(apiOrder.isGift),
+    destinationSummary: apiOrder.destinationSummary || '',
+    trackingInfo: latestShipment
+      ? {
+          carrier: latestShipment.carrier,
+          trackingNumber: latestShipment.trackingNumber,
+          trackingUrl: latestShipment.trackingUrl,
+        }
+      : null,
+    items: (apiOrder.items || []).map((item, idx) => ({
+      ...item,
+      lineKey: item.lineKey || `${item.sku || 'item'}-${idx}`,
+    })),
+    subtotalCents: apiOrder.subtotalCents || 0,
+    shippingCents: apiOrder.shippingCents || 0,
+    taxCents: apiOrder.taxCents || 0,
+    grandTotalCents: apiOrder.grandTotalCents || 0,
+  };
+}
+
 function OrderLookupPrototype() {
+  const liveBackendEnabled = isLiveBackendEnabled();
   const [searchParams] = useSearchParams();
   const initialOrderId = searchParams.get('orderId') || '';
   const initialEmail = searchParams.get('email') || '';
@@ -91,6 +141,9 @@ function OrderLookupPrototype() {
   const [hasSearched, setHasSearched] = useState(
     Boolean(initialOrderId && initialEmail)
   );
+  const [liveOrder, setLiveOrder] = useState(null);
+  const [isSearching, setIsSearching] = useState(false);
+  const [lookupError, setLookupError] = useState('');
   const [ordersVersion, setOrdersVersion] = useState(0);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
 
@@ -104,20 +157,62 @@ function OrderLookupPrototype() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!liveBackendEnabled || !lookupQuery) return undefined;
+    let cancelled = false;
+
+    async function fetchLiveOrder() {
+      setIsSearching(true);
+      setLookupError('');
+      try {
+        const res = await lookupOrder({
+          orderNumber: lookupQuery.orderId,
+          email: lookupQuery.email,
+        });
+        if (cancelled) return;
+        if (res.statusCode === 200 && res.body?.orderNumber) {
+          setLiveOrder(normalizeLiveLookupOrder(res.body));
+        } else if (res.statusCode === 404) {
+          setLiveOrder(null);
+        } else {
+          setLiveOrder(null);
+          setLookupError(res.body?.error || 'Unable to look up order right now.');
+        }
+      } catch {
+        if (!cancelled) {
+          setLiveOrder(null);
+          setLookupError('Unable to reach order lookup service. Please try again.');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsSearching(false);
+        }
+      }
+    }
+
+    fetchLiveOrder();
+    return () => {
+      cancelled = true;
+    };
+  }, [liveBackendEnabled, lookupQuery]);
+
   const availableSampleOrders = useMemo(() => {
     void ordersVersion;
+    if (liveBackendEnabled) return [];
     return getOrders().slice(0, 2);
-  }, [ordersVersion]);
+  }, [ordersVersion, liveBackendEnabled]);
 
   const matchedOrder = useMemo(() => {
     void ordersVersion;
     if (!lookupQuery) return null;
+    if (liveBackendEnabled) return liveOrder;
     return findOrderForLookup(lookupQuery.orderId, lookupQuery.email);
-  }, [lookupQuery, ordersVersion]);
+  }, [lookupQuery, ordersVersion, liveBackendEnabled, liveOrder]);
 
   const handleLookupSubmit = (e) => {
     e.preventDefault();
     setHasSearched(true);
+    setLookupError('');
     setLookupQuery({
       orderId: orderIdInput.trim(),
       email: emailInput.trim(),
@@ -225,16 +320,24 @@ function OrderLookupPrototype() {
 
               <button
                 type="submit"
-                className="px-6 py-3 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-sm transition-colors inline-flex items-center justify-center gap-2 sm:ml-auto"
+                disabled={isSearching}
+                className="px-6 py-3 rounded-full bg-[#B8725C] hover:bg-[#AA6767] disabled:opacity-60 text-white text-xs font-semibold uppercase tracking-wider shadow-sm transition-colors inline-flex items-center justify-center gap-2 sm:ml-auto"
               >
                 <Search className="w-3.5 h-3.5" />
-                <span>Find Order</span>
+                <span>{isSearching ? 'Searching...' : 'Find Order'}</span>
               </button>
             </div>
           </form>
 
+          {/* Lookup Error Banner */}
+          {lookupError && (
+            <div className="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-4 text-xs font-medium text-center">
+              {lookupError}
+            </div>
+          )}
+
           {/* Not Found State */}
-          {hasSearched && !matchedOrder && (
+          {hasSearched && !isSearching && !lookupError && !matchedOrder && (
             <div className="bg-white rounded-3xl border border-[#E9DEC4] p-8 text-center space-y-3">
               <AlertCircle className="w-8 h-8 text-[#B8725C] mx-auto" />
               <h2 className="font-serif text-lg text-[#2B201D]">
@@ -266,9 +369,16 @@ function OrderLookupPrototype() {
                   <h2 className="font-mono text-xl font-bold text-[#2B201D] mt-0.5">
                     {matchedOrder.orderId}
                   </h2>
-                  <p className="text-xs text-[#2B201D]/70 mt-1">
-                    Placed {formatDate(matchedOrder.createdAt)} · {matchedOrder.customerName}
-                  </p>
+                  {(matchedOrder.createdAt || matchedOrder.customerName) && (
+                    <p className="text-xs text-[#2B201D]/70 mt-1">
+                      {[
+                        matchedOrder.createdAt ? `Placed ${formatDate(matchedOrder.createdAt)}` : null,
+                        matchedOrder.customerName,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -354,10 +464,13 @@ function OrderLookupPrototype() {
                     </div>
 
                     <a
-                      href={getCarrierTrackingUrl(
-                        matchedOrder.trackingInfo.carrier,
-                        matchedOrder.trackingInfo.trackingNumber
-                      )}
+                      href={
+                        matchedOrder.trackingInfo.trackingUrl ||
+                        getCarrierTrackingUrl(
+                          matchedOrder.trackingInfo.carrier,
+                          matchedOrder.trackingInfo.trackingNumber
+                        )
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
@@ -390,8 +503,8 @@ function OrderLookupPrototype() {
                             <span>· Qty {item.quantity}</span>
                           </div>
                           {item.personalizationNote && (
-                            <p className="mt-2 text-xs text-[#3B2A22] bg-[#FEF3C7]/70 border border-[#F59E0B]/40 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5">
-                              <MessageSquare className="w-3.5 h-3.5 text-[#92400E]" />
+                            <p className="mt-2 text-xs text-[#8F3D29] bg-[#FBEAE5]/80 border border-[#E5B8AA] px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5">
+                              <MessageSquare className="w-3.5 h-3.5 text-[#8F3D29]" />
                               <span>“{item.personalizationNote}”</span>
                             </p>
                           )}
@@ -410,11 +523,14 @@ function OrderLookupPrototype() {
                     <p className="text-[11px] font-semibold uppercase tracking-widest text-[#3B2A22] flex items-center gap-1.5 mb-2">
                       <MapPin className="w-3.5 h-3.5 text-[#B8725C]" /> Shipping Destination
                     </p>
-                    <p className="text-xs font-semibold text-[#2B201D]">
-                      {(matchedOrder.customerName || '').split(' ')[0]}
-                    </p>
+                    {matchedOrder.customerName && (
+                      <p className="text-xs font-semibold text-[#2B201D]">
+                        {matchedOrder.customerName.split(' ')[0]}
+                      </p>
+                    )}
                     <p className="text-xs text-[#2B201D]/75 mt-1 leading-relaxed">
-                      {matchedOrder.shippingAddress.city}, {matchedOrder.shippingAddress.state}
+                      {matchedOrder.destinationSummary ||
+                        `${matchedOrder.shippingAddress?.city || ''}, ${matchedOrder.shippingAddress?.state || ''}`}
                     </p>
                     <p className="text-[11px] text-[#2B201D]/55 mt-1.5">
                       Full street address hidden for your privacy.

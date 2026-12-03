@@ -56,7 +56,7 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // Hardened per TDD §5.1 (see PROGRESS_LOG.md Open Questions before prod deploy)
+    // TODO(M5B): Hardened per TDD §5.1; keep matching tests/rules/firestore.rules.test.js before M5B cutover
     match /mail/{id} {
       allow read, write: if false;
     }

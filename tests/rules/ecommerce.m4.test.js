@@ -279,6 +279,7 @@ describe('Milestone 4 Admin Fulfillment, Refund, DSAR & Overdue Cron (Firestore 
       ordersAnonymized: 1,
       customerScrubbed: true,
       notesDeleted: 1,
+      filesDeleted: 0,
       supportTicketsScrubbed: 1,
     });
 

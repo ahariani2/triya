@@ -118,3 +118,330 @@ exports.replicateQuoteToAdmin = functions.firestore
       throw new functions.https.HttpsError('internal', 'Replication pipeline failed', error);
     }
   });
+
+// --- Triya Designs Direct Checkout & E-Commerce (Cloud Functions v2) ---
+const { onRequest } = require('firebase-functions/v2/https');
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret } = require('firebase-functions/params');
+
+const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY');
+const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
+const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
+const CRM_HMAC_PEPPER = defineSecret('CRM_HMAC_PEPPER');
+
+function getStorefrontDb() {
+  return admin.firestore();
+}
+
+function getStripeClient() {
+  const Stripe = require('stripe');
+  return new Stripe(STRIPE_SECRET_KEY.value());
+}
+
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.ip || '0.0.0.0';
+}
+
+function getRequestOrigin(req) {
+  if (typeof req.headers.origin === 'string' && req.headers.origin.trim()) {
+    return req.headers.origin.trim();
+  }
+  const forwardedHost = req.headers['x-forwarded-host'] || req.headers.host;
+  const forwardedProto = req.headers['x-forwarded-proto'] || 'https';
+  if (typeof forwardedHost === 'string' && forwardedHost.trim()) {
+    const proto = String(forwardedProto).split(',')[0].trim();
+    const host = String(forwardedHost).split(',')[0].trim();
+    return `${proto}://${host}`;
+  }
+  return 'https://triyadesigns.com';
+}
+
+async function verifyAdminBearerToken(req) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  const idToken = authHeader.slice('Bearer '.length).trim();
+  if (!idToken) return null;
+  try {
+    return await admin.auth().verifyIdToken(idToken, true);
+  } catch {
+    return null;
+  }
+}
+
+function createFcmSender() {
+  return async (message) => {
+    try {
+      await admin.messaging().sendEachForMulticast(message);
+    } catch (err) {
+      console.error('FCM dispatch failed:', err);
+    }
+  };
+}
+
+function sendJsonError(res, err) {
+  const status = err?.statusCode || 500;
+  if (status >= 500) {
+    console.error('Cloud Function error:', err);
+  }
+  res.status(status).json({
+    error: err?.message || 'Internal server error',
+    ...(err?.details ? { details: err.details } : {}),
+  });
+}
+
+exports.createCheckoutSession = onRequest(
+  { secrets: [STRIPE_SECRET_KEY], maxInstances: 10 },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const { handleCreateCheckoutSession } = await import('./ecommerce/createCheckoutSession.js');
+      const result = await handleCreateCheckoutSession({
+        body: req.body,
+        db: getStorefrontDb(),
+        stripe: getStripeClient(),
+        origin: getRequestOrigin(req),
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
+exports.stripeWebhook = onRequest(
+  {
+    secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY, CRM_HMAC_PEPPER],
+  },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const { handleStripeWebhook } = await import('./ecommerce/stripeWebhook.js');
+      const { createResendSender } = await import('./ecommerce/resendClient.js');
+      const result = await handleStripeWebhook({
+        rawBody: req.rawBody,
+        signature: req.headers['stripe-signature'],
+        webhookSecret: STRIPE_WEBHOOK_SECRET.value(),
+        hmacPepper: CRM_HMAC_PEPPER.value(),
+        db: getStorefrontDb(),
+        stripe: getStripeClient(),
+        sendEmail: createResendSender(RESEND_API_KEY.value()),
+      });
+      res.status(result.statusCode).json(result.body);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
+exports.getOrderSummary = onRequest(async (req, res) => {
+  if (req.method !== 'GET') {
+    res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+  try {
+    const { handleGetOrderSummary } = await import('./ecommerce/getOrderSummary.js');
+    const result = await handleGetOrderSummary({
+      sessionId: req.query.session_id,
+      db: getStorefrontDb(),
+    });
+    if (result.headers) {
+      for (const [k, v] of Object.entries(result.headers)) {
+        res.setHeader(k, v);
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(result.statusCode).json(result.body);
+  } catch (err) {
+    sendJsonError(res, err);
+  }
+});
+
+exports.lookupOrder = onRequest(async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+  try {
+    const { handleLookupOrder } = await import('./ecommerce/lookupOrder.js');
+    const result = await handleLookupOrder({
+      body: req.body,
+      clientIp: getClientIp(req),
+      db: getStorefrontDb(),
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (err) {
+    sendJsonError(res, err);
+  }
+});
+
+exports.submitSupportIssue = onRequest(
+  { secrets: [RESEND_API_KEY] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const { handleSubmitSupportIssue } = await import('./ecommerce/submitSupportIssue.js');
+      const { createResendSender } = await import('./ecommerce/resendClient.js');
+      const result = await handleSubmitSupportIssue({
+        body: req.body,
+        clientIp: getClientIp(req),
+        db: getStorefrontDb(),
+        sendEmail: createResendSender(RESEND_API_KEY.value()),
+      });
+      res.status(result.statusCode).json(result.body);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
+exports.ogMetaRenderer = onRequest(async (req, res) => {
+  if (req.method !== 'GET') {
+    res.status(405).send('Method not allowed');
+    return;
+  }
+  try {
+    const { renderProductOgHtml } = await import('./ecommerce/ogMetaRenderer.js');
+    const origin = getRequestOrigin(req);
+    const pathSegments = (req.path || '').split('/').filter(Boolean);
+    const sku =
+      (typeof req.query.sku === 'string' && req.query.sku) ||
+      (pathSegments[0] === 'product' ? pathSegments[1] : pathSegments[0]) ||
+      '';
+
+    let baseHtml =
+      '<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>Triya Designs</title></head><body><div id="root"></div></body></html>';
+    try {
+      const htmlRes = await fetch(`${origin}/index.html`);
+      if (htmlRes.ok) {
+        baseHtml = await htmlRes.text();
+      }
+    } catch {
+      // Fallback to minimal shell when index.html is unavailable
+    }
+
+    const result = await renderProductOgHtml({
+      sku,
+      db: getStorefrontDb(),
+      baseHtml,
+      origin,
+    });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.status(result.statusCode).send(result.html);
+  } catch (err) {
+    sendJsonError(res, err);
+  }
+});
+
+exports.onOrderCreated = onDocumentCreated(
+  { document: 'orders/{orderId}', secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return;
+    const { handleOnOrderCreated } = await import('./ecommerce/onOrderCreated.js');
+    const { createResendSender } = await import('./ecommerce/resendClient.js');
+    await handleOnOrderCreated({
+      order: { orderId: event.params.orderId, ...snapshot.data() },
+      db: getStorefrontDb(),
+      sendEmail: createResendSender(RESEND_API_KEY.value()),
+      sendFcm: createFcmSender(),
+    });
+  }
+);
+
+exports.adminUpdateFulfillment = onRequest(
+  { secrets: [RESEND_API_KEY] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const authToken = await verifyAdminBearerToken(req);
+      const { handleAdminUpdateFulfillment } = await import('./ecommerce/adminUpdateFulfillment.js');
+      const { createResendSender } = await import('./ecommerce/resendClient.js');
+      const result = await handleAdminUpdateFulfillment({
+        authToken,
+        body: req.body,
+        db: getStorefrontDb(),
+        sendEmail: createResendSender(RESEND_API_KEY.value()),
+      });
+      res.status(result.statusCode).json(result.body);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
+exports.adminIssueRefund = onRequest(
+  { secrets: [STRIPE_SECRET_KEY] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const authToken = await verifyAdminBearerToken(req);
+      const { handleAdminIssueRefund } = await import('./ecommerce/adminIssueRefund.js');
+      const result = await handleAdminIssueRefund({
+        authToken,
+        body: req.body,
+        db: getStorefrontDb(),
+        stripe: getStripeClient(),
+      });
+      res.status(result.statusCode).json(result.body);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
+exports.adminAnonymizeCustomer = onRequest(
+  { secrets: [CRM_HMAC_PEPPER] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const authToken = await verifyAdminBearerToken(req);
+      const { handleAdminAnonymizeCustomer } = await import('./ecommerce/adminAnonymizeCustomer.js');
+      const result = await handleAdminAnonymizeCustomer({
+        authToken,
+        body: req.body,
+        hmacPepper: CRM_HMAC_PEPPER.value(),
+        db: getStorefrontDb(),
+      });
+      res.status(result.statusCode).json(result.body);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
+exports.checkOverdueOrders = onSchedule(
+  { schedule: 'every day 09:00', secrets: [RESEND_API_KEY] },
+  async () => {
+    const { handleCheckOverdueOrders } = await import('./ecommerce/checkOverdueOrders.js');
+    const { createResendSender } = await import('./ecommerce/resendClient.js');
+    await handleCheckOverdueOrders({
+      db: getStorefrontDb(),
+      sendEmail: createResendSender(RESEND_API_KEY.value()),
+    });
+  }
+);

@@ -30,6 +30,7 @@ export function validateFulfillmentTransition({
   currentStatus,
   targetStatus,
   shipment = null,
+  action = null,
 }) {
   if (!ALLOWED_TRANSITIONS[currentStatus]) {
     return {
@@ -67,7 +68,12 @@ export function validateFulfillmentTransition({
     };
   }
 
-  if (!ALLOWED_TRANSITIONS[currentStatus].has(targetStatus)) {
+  const isSplitShipment =
+    action === 'ADD_SHIPMENT' &&
+    currentStatus === FulfillmentStatus.SHIPPED &&
+    targetStatus === FulfillmentStatus.SHIPPED;
+
+  if (!isSplitShipment && !ALLOWED_TRANSITIONS[currentStatus].has(targetStatus)) {
     return {
       ok: false,
       statusCode: 409,

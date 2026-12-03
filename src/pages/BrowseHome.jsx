@@ -39,6 +39,10 @@ import {
   calculateCartTotals,
 } from '../utils/prototypeStore';
 import { trackEvent } from '../utils/analytics';
+import {
+  createCheckoutSession,
+  isLiveBackendEnabled,
+} from '../services/ecommerceApi';
 
 const MARKETPLACE_LABELS = {
   etsy: 'Etsy',
@@ -59,7 +63,7 @@ function getInventoryPill(product) {
     case 'low_stock':
       return {
         label: `Only ${product.stockCount ?? 3} left`,
-        className: 'bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40',
+        className: 'bg-[#FBEAE5] text-[#8F3D29] border border-[#E5B8AA]',
       };
     case 'made_to_order':
       return {
@@ -82,6 +86,8 @@ function BrowseHome() {
   const [cart, setCart] = useState(() => getCart());
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
   const [recentlyAddedSku, setRecentlyAddedSku] = useState(null);
 
   // Support modal state
@@ -226,9 +232,25 @@ function BrowseHome() {
     setIsCartOpen(true);
   };
 
-  const handleStartCheckout = () => {
-    setIsCartOpen(false);
-    setIsCheckoutOpen(true);
+  const handleStartCheckout = async () => {
+    setCheckoutError('');
+    if (!isLiveBackendEnabled()) {
+      setIsCartOpen(false);
+      setIsCheckoutOpen(true);
+      return;
+    }
+
+    setIsCheckingOut(true);
+    try {
+      const session = await createCheckoutSession({ items: cart });
+      if (!session?.checkoutUrl) {
+        throw new Error('Stripe did not return a checkout URL.');
+      }
+      window.location.assign(session.checkoutUrl);
+    } catch (err) {
+      setCheckoutError(err?.message || 'Unable to start Stripe Checkout. Please try again.');
+      setIsCheckingOut(false);
+    }
   };
 
   const selectedModalVariant = selectedProduct
@@ -271,7 +293,7 @@ function BrowseHome() {
             Triya Designs Shop
           </h1>
           <p className="text-xs sm:text-sm text-[#2B201D]/80 font-light max-w-xl mx-auto mt-2.5 leading-relaxed">
-            Custom hand-lettered confetti, minimalist home decals, and handcrafted Rakhis made in small batches. Free US shipping on orders over $50.
+            Custom hand-lettered confetti, minimalist home decals, and handcrafted Rakhis made in small batches. Free US shipping on orders $35+.
           </p>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs">
             <Link
@@ -362,7 +384,7 @@ function BrowseHome() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
               {filteredProducts.map((product) => {
                 const pill = getInventoryPill(product);
                 const hasOptions =
@@ -383,42 +405,42 @@ function BrowseHome() {
                     className="group bg-white border border-[#E9DEC4] hover:shadow-xl hover:border-[#B8725C]/35 rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col justify-between"
                   >
                     <div>
-                      <div className="h-[220px] w-full overflow-hidden bg-[#FDFBF9] relative">
+                      <div className="aspect-[4/3] max-h-48 w-full overflow-hidden bg-[#FDFBF9] relative">
                         <img
                           src={product.imageUrl}
                           alt={product.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         {product.badge && (
-                          <span className="absolute top-3 left-3 bg-[#9A533E] text-white text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-full font-semibold shadow-sm">
+                          <span className="absolute top-2.5 left-2.5 bg-[#9A533E] text-white text-[10px] uppercase tracking-widest px-2.5 py-0.5 rounded-full font-semibold shadow-sm">
                             {product.badge}
                           </span>
                         )}
                         {pill && (
                           <span
-                            className={`absolute top-3 right-3 text-[10px] font-semibold px-2.5 py-1 rounded-full ${pill.className}`}
+                            className={`absolute top-2.5 right-2.5 text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${pill.className}`}
                           >
                             {pill.label}
                           </span>
                         )}
                       </div>
 
-                      <div className="p-5">
-                        <div className="flex items-start justify-between gap-3">
-                          <h3 className="font-serif text-[#B8725C] text-lg font-normal leading-snug group-hover:text-[#9A533E]">
+                      <div className="p-3.5 sm:p-4">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <h3 className="font-sans font-normal text-[13.5px] sm:text-sm tracking-[0.01em] leading-snug text-[#2B201D] line-clamp-2 min-h-[2.4rem] group-hover:text-[#9A533E] transition-colors">
                             {product.title}
                           </h3>
-                          <span className="font-serif font-bold text-base text-[#2B201D] whitespace-nowrap">
+                          <span className="font-sans font-medium text-sm text-[#2B201D] whitespace-nowrap">
                             {hasPriceSpread ? 'From ' : ''}
                             {formatCents(product.priceCents)}
                           </span>
                         </div>
 
-                        <p className="text-xs text-[#2B201D]/80 font-light mt-2 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-[#2B201D]/75 font-light mt-1.5 line-clamp-1">
                           {product.subtitle}
                         </p>
 
-                        <p className="text-[11px] text-[#3B2A22]/75 font-medium mt-2.5 min-h-[16px]">
+                        <p className="text-[11px] text-[#3B2A22]/75 font-medium mt-1.5 min-h-[16px] truncate">
                           {product.leadTimeText || ''}
                         </p>
                       </div>
@@ -426,7 +448,7 @@ function BrowseHome() {
 
                     {/* Card Footer Actions — uniform height across all cards so primary buttons align */}
                     <div
-                      className="px-5 pb-5 pt-3 border-t border-[#E9DEC4]/50 space-y-2"
+                      className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2.5 border-t border-[#E9DEC4]/50 space-y-1.5"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {product.directCheckoutEnabled ? (
@@ -438,7 +460,7 @@ function BrowseHome() {
                                 ? openProductModal(product)
                                 : handleQuickAddToBag(product)
                             }
-                            className={`w-full py-2.5 px-4 text-xs font-semibold uppercase tracking-wider rounded-full shadow-sm transition-colors inline-flex items-center justify-center gap-1.5 ${
+                            className={`w-full py-2 px-4 text-xs font-semibold uppercase tracking-wider rounded-full shadow-sm transition-colors inline-flex items-center justify-center gap-1.5 ${
                               isJustAdded
                                 ? 'bg-[#1B4332] text-white'
                                 : 'bg-[#B8725C] hover:bg-[#9A533E] text-white'
@@ -456,7 +478,7 @@ function BrowseHome() {
                             )}
                           </button>
 
-                          <div className="min-h-[28px] flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-[#2B201D]/65">
+                          <div className="min-h-[22px] flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-[#2B201D]/65">
                             {marketplaceEntries.length > 0 && (
                               <>
                                 <span>Also on:</span>
@@ -476,23 +498,6 @@ function BrowseHome() {
                               </>
                             )}
                           </div>
-                          {product.digitalCompanionListing && (
-                            <div className="text-center">
-                              <a
-                                href={product.digitalCompanionListing.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                data-testid={`digital-companion-${product.sku}`}
-                                className="text-[11px] font-medium text-[#9A533E] hover:text-[#B8725C] underline underline-offset-2 inline-flex items-center gap-1"
-                              >
-                                <span>
-                                  {product.digitalCompanionListing.label ||
-                                    'Prefer to DIY? Get the digital file'}
-                                </span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                          )}
                         </>
                       ) : (
                         <>
@@ -503,14 +508,14 @@ function BrowseHome() {
                                 href={url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex-1 py-2.5 px-4 bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#D4C3B0] text-[#2B201D] text-xs font-semibold uppercase tracking-wider rounded-full transition-colors inline-flex items-center justify-center gap-1.5"
+                                className="flex-1 py-2 px-4 bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#D4C3B0] text-[#2B201D] text-xs font-semibold uppercase tracking-wider rounded-full transition-colors inline-flex items-center justify-center gap-1.5"
                               >
                                 <span>Shop on {MARKETPLACE_LABELS[key] || key}</span>
                                 <span aria-hidden="true">→</span>
                               </a>
                             ))}
                           </div>
-                          <div className="min-h-[28px]" aria-hidden="true" />
+                          <div className="min-h-[22px]" aria-hidden="true" />
                         </>
                       )}
                     </div>
@@ -725,12 +730,19 @@ function BrowseHome() {
                         </p>
                       </div>
 
+                      {checkoutError && (
+                        <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                          {checkoutError}
+                        </div>
+                      )}
+
                       <button
                         type="button"
                         onClick={handleStartCheckout}
-                        className="w-full py-3.5 bg-[#B8725C] hover:bg-[#9A533E] text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow-lg transition-all"
+                        disabled={isCheckingOut}
+                        className="w-full py-3.5 bg-[#B8725C] hover:bg-[#9A533E] disabled:opacity-60 text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow-lg transition-all"
                       >
-                        Checkout with Stripe
+                        {isCheckingOut ? 'Redirecting to Stripe...' : 'Checkout with Stripe'}
                       </button>
 
                       <div className="text-center">
@@ -965,6 +977,25 @@ function BrowseHome() {
                       </div>
                     )}
 
+                    {selectedProduct.digitalCompanionListing && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                        <span className="text-[#2B201D]/60">Digital SVG option:</span>
+                        <a
+                          href={selectedProduct.digitalCompanionListing.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid={`digital-companion-${selectedProduct.sku}`}
+                          className="inline-flex items-center gap-1.5 font-medium text-[#9A533E] hover:text-[#B8725C] underline underline-offset-2"
+                        >
+                          <span>
+                            {selectedProduct.digitalCompanionListing.label ||
+                              'Prefer to DIY? Get the digital file on Etsy'}
+                          </span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
+
                     <div className="text-right">
                       <button
                         type="button"
@@ -1000,7 +1031,7 @@ function BrowseHome() {
         )}
       </main>
 
-      <RetailFooter />
+      <RetailFooter onOpenSupport={() => openSupportModal('Storefront')} />
     </div>
   );
 }

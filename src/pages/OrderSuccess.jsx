@@ -6,6 +6,7 @@ import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
 import { formatCents } from '../data/prototypeCatalog';
 import { clearCart, getOrders } from '../utils/prototypeStore';
+import { getOrderSummary, isLiveBackendEnabled } from '../services/ecommerceApi';
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 8; // ~15s max polling window (TDD §6 #5)
@@ -30,18 +31,56 @@ function scrubLocalPersonalizationNotes() {
   }
 }
 
-async function defaultFetchSummary(sessionId) {
-  const baseUrl = import.meta.env.VITE_FUNCTIONS_BASE_URL;
-  if (baseUrl) {
-    const res = await fetch(
-      `${baseUrl.replace(/\/$/, '')}/getOrderSummary?session_id=${encodeURIComponent(sessionId)}`,
-      { referrerPolicy: 'no-referrer' }
-    );
-    const data = await res.json().catch(() => ({}));
-    return { statusCode: res.status, body: data };
+function isLocalDemoHost() {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname || '';
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.startsWith('192.168.') ||
+    (host.endsWith('.web.app') && host.includes('--'))
+  );
+}
+
+function buildLocalOrderReceipt(sessionId) {
+  const orders = getOrders();
+  const matched =
+    orders.find(
+      (order) =>
+        order.stripeSessionId === sessionId ||
+        order.id === sessionId ||
+        order.orderId === sessionId ||
+        order.orderNumber === sessionId
+    ) || (sessionId === 'cs_demo_confirmed' ? orders[0] : null);
+
+  if (!matched) {
+    return null;
   }
 
-  // Localhost demo fallback when Cloud Functions are not running
+  return {
+    status: 'confirmed',
+    orderNumber: matched.orderNumber || matched.orderId,
+    paymentStatus: 'PAID',
+    fulfillmentStatus: 'NEW',
+    customerFirstName: (matched.customerName || 'Customer').split(' ')[0],
+    shippingCity: matched.shippingAddress?.city || '',
+    shippingState: matched.shippingAddress?.state || '',
+    isGift: Boolean(matched.gift),
+    currency: 'USD',
+    subtotalCents: matched.subtotalCents,
+    shippingCents: matched.shippingCents,
+    taxCents: matched.taxCents,
+    discountCents: 0,
+    grandTotalCents: matched.grandTotalCents,
+    items: (matched.items || []).map((item) => ({
+      ...item,
+      lineTotalCents:
+        item.lineTotalCents ?? (item.unitPriceCents || 0) * (item.quantity || 1),
+    })),
+  };
+}
+
+async function defaultFetchSummary(sessionId) {
   if (sessionId === 'cs_demo_expired') {
     return {
       statusCode: 410,
@@ -53,30 +92,30 @@ async function defaultFetchSummary(sessionId) {
     };
   }
 
-  const latest = getOrders()[0];
-  if (!latest) {
+  const baseUrl = import.meta.env.VITE_FUNCTIONS_BASE_URL;
+  const isDemoSession = sessionId.startsWith('cs_demo_') || sessionId.startsWith('ord_');
+
+  if ((isLiveBackendEnabled() || baseUrl) && !isDemoSession) {
+    try {
+      const res = await getOrderSummary(sessionId);
+      if ((res.statusCode >= 200 && res.statusCode < 500) || !isLocalDemoHost()) {
+        return res;
+      }
+    } catch {
+      if (!isLocalDemoHost()) {
+        throw new Error('Unable to fetch order summary');
+      }
+    }
+  }
+
+  const localReceipt = buildLocalOrderReceipt(sessionId);
+  if (!localReceipt) {
     return { statusCode: 404, body: { status: 'not_found' } };
   }
 
   return {
     statusCode: 200,
-    body: {
-      status: 'confirmed',
-      orderNumber: latest.orderId,
-      paymentStatus: 'PAID',
-      fulfillmentStatus: 'NEW',
-      customerFirstName: (latest.customerName || 'Customer').split(' ')[0],
-      shippingCity: latest.shippingAddress?.city || '',
-      shippingState: latest.shippingAddress?.state || '',
-      isGift: Boolean(latest.gift),
-      currency: 'USD',
-      subtotalCents: latest.subtotalCents,
-      shippingCents: latest.shippingCents,
-      taxCents: latest.taxCents,
-      discountCents: 0,
-      grandTotalCents: latest.grandTotalCents,
-      items: latest.items || [],
-    },
+    body: localReceipt,
   };
 }
 

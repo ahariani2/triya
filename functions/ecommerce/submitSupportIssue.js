@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { SupportTicketSchema } from '../../shared/schemas/order.js';
-import { scrubSupportDiagnostics } from '../../shared/utils/sanitize.js';
+import { SupportTicketSchema } from '../shared/schemas/order.js';
+import { scrubSupportDiagnostics } from '../shared/utils/sanitize.js';
 import { checkAndIncrementRateLimit } from './rateLimit.js';
 import { buildSupportIssueAlertEmail, FROM_ADDRESS, SUPPORT_ALERT_EMAIL } from './emailTemplates.js';
 
@@ -51,12 +51,12 @@ export async function handleSubmitSupportIssue({
   }
 
   const ticketId = `tkt_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-  const cleanEmail = parsed.data.email ? parsed.data.email.trim() : undefined;
+  const cleanEmail = parsed.data.email ? parsed.data.email.trim().toLowerCase() : undefined;
   const cleanDiagnostics = scrubSupportDiagnostics(parsed.data.diagnostics || {});
 
   const ticket = SupportTicketSchema.parse({
     ticketId,
-    ...(cleanEmail ? { email: cleanEmail } : {}),
+    ...(cleanEmail ? { email: cleanEmail, emailNormalized: cleanEmail } : {}),
     message: parsed.data.message.trim(),
     status: 'OPEN',
     diagnostics: cleanDiagnostics,

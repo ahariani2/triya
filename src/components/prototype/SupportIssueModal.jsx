@@ -7,6 +7,10 @@ import {
   getRecentDiagnosticErrors,
   registerDiagnosticErrorListeners,
 } from '../../utils/prototypeStore';
+import {
+  isLiveBackendEnabled,
+  submitSupportIssue,
+} from '../../services/ecommerceApi';
 
 const ISSUE_CONTEXTS = [
   'Storefront',
@@ -30,6 +34,8 @@ function SupportIssueModal({
   const [email, setEmail] = useState('');
   const [description, setDescription] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     registerDiagnosticErrorListeners();
@@ -39,33 +45,62 @@ function SupportIssueModal({
 
   const handleClose = () => {
     setSubmitted(false);
+    setSubmitError('');
+    setIsSubmitting(false);
     setDescription('');
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!description.trim()) return;
+    if (!description.trim() || isSubmitting) return;
 
     const cartTotals = calculateCartTotals(getCart());
-    const diagnosticPayload = {
-      contextArea,
-      orderNumber: orderRef.trim() || null,
-      email: email.trim() || null,
-      description: description.trim(),
-      diagnostics: {
-        route: window.location.hash || window.location.pathname,
-        timestamp: new Date().toISOString(),
-        viewport: `${window.innerWidth}x${window.innerHeight}`,
-        userAgent: navigator.userAgent,
-        cartSummary: `${cartTotals.itemCount} item(s), ${formatCents(cartTotals.subtotalCents)}`,
-        recentErrors: getRecentDiagnosticErrors(),
-      },
+    const trimmedOrder = orderRef.trim();
+    const diagnostics = {
+      screenContext: contextArea,
+      ...(trimmedOrder ? { orderNumber: trimmedOrder } : {}),
+      route: window.location.hash || window.location.pathname,
+      timestamp: new Date().toISOString(),
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      userAgent: navigator.userAgent,
+      cartSummary: `${cartTotals.itemCount} item(s), ${formatCents(cartTotals.subtotalCents)}`,
+      recentErrors: getRecentDiagnosticErrors(),
     };
 
-    // Stored in console for local prototype verification (no external network call)
-    console.info('[Triya Support Report]', diagnosticPayload);
-    setSubmitted(true);
+    if (!isLiveBackendEnabled()) {
+      console.info('[Triya Support Report]', {
+        contextArea,
+        orderNumber: trimmedOrder || null,
+        email: email.trim() || null,
+        description: description.trim(),
+        diagnostics,
+      });
+      setSubmitted(true);
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError('');
+    try {
+      const messageBody = trimmedOrder
+        ? `[Order ${trimmedOrder}] ${description.trim()}`
+        : description.trim();
+      const res = await submitSupportIssue({
+        email: email.trim(),
+        message: messageBody,
+        diagnostics,
+      });
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        setSubmitted(true);
+      } else {
+        setSubmitError(res.body?.error || 'Unable to send your note right now. Please try again.');
+      }
+    } catch {
+      setSubmitError('Unable to reach support service. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -198,6 +233,12 @@ function SupportIssueModal({
               Basic page &amp; browser details are included automatically to help us fix it faster.
             </p>
 
+            {submitError && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                {submitError}
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
@@ -208,9 +249,10 @@ function SupportIssueModal({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors"
+                disabled={isSubmitting}
+                className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] disabled:opacity-60 text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors"
               >
-                Send Note
+                {isSubmitting ? 'Sending...' : 'Send Note'}
               </button>
             </div>
           </form>

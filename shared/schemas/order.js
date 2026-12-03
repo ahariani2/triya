@@ -45,7 +45,7 @@ export const GiftOptionsSchema = z
 export const CheckoutIntentSchema = z
   .object({
     intentId: z.string().trim().min(1).max(120),
-    stripeSessionId: z.string().trim().min(1).max(200),
+    stripeSessionId: z.string().trim().min(1).max(200).optional(),
     status: CheckoutIntentStatusSchema,
     currency: CurrencySchema,
     subtotalCents: z.number().int().nonnegative(),
@@ -132,6 +132,8 @@ export const OrderDocSchema = z
     discountCents: z.number().int().nonnegative(),
     grandTotalCents: z.number().int().nonnegative(),
     refundedCents: z.number().int().nonnegative(),
+    pendingRefundCents: z.number().int().nonnegative().optional(),
+    pendingRefundKeys: z.array(z.string().trim().min(1)).optional(),
 
     items: z.array(OrderLineItemSnapshotSchema).min(1),
     gift: GiftOptionsSchema.optional(),
@@ -178,6 +180,12 @@ export const SupportTicketSchema = z
   .object({
     ticketId: z.string().trim().min(1).max(120),
     email: z.string().trim().email().optional(),
+    emailNormalized: z
+      .string()
+      .trim()
+      .email()
+      .refine((v) => v === v.toLowerCase(), 'emailNormalized must be lowercase')
+      .optional(),
     message: z.string().trim().min(1).max(2000),
     status: SupportTicketStatusSchema,
     diagnostics: SupportDiagnosticsSchema,

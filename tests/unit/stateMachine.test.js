@@ -164,4 +164,35 @@ describe('shared/utils/stateMachine', () => {
       expect(err.statusCode).toBe(409);
     }
   });
+
+  it('allows SHIPPED -> SHIPPED split shipment only when action is ADD_SHIPMENT and order is not DISPUTED', () => {
+    expect(
+      validateFulfillmentTransition({
+        paymentStatus: PaymentStatus.PAID,
+        currentStatus: FulfillmentStatus.SHIPPED,
+        targetStatus: FulfillmentStatus.SHIPPED,
+        action: 'ADD_SHIPMENT',
+        shipment: { carrier: ShippingCarrier.UPS, trackingNumber: '1Z999AA10123456784' },
+      })
+    ).toEqual({ ok: true });
+
+    const withoutAction = validateFulfillmentTransition({
+      paymentStatus: PaymentStatus.PAID,
+      currentStatus: FulfillmentStatus.SHIPPED,
+      targetStatus: FulfillmentStatus.SHIPPED,
+      shipment: { carrier: ShippingCarrier.UPS, trackingNumber: '1Z999AA10123456784' },
+    });
+    expect(withoutAction.ok).toBe(false);
+    expect(withoutAction.statusCode).toBe(409);
+
+    const disputedSplit = validateFulfillmentTransition({
+      paymentStatus: PaymentStatus.DISPUTED,
+      currentStatus: FulfillmentStatus.SHIPPED,
+      targetStatus: FulfillmentStatus.SHIPPED,
+      action: 'ADD_SHIPMENT',
+      shipment: { carrier: ShippingCarrier.UPS, trackingNumber: '1Z999AA10123456784' },
+    });
+    expect(disputedSplit.ok).toBe(false);
+    expect(disputedSplit.statusCode).toBe(409);
+  });
 });

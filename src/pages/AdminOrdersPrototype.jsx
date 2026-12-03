@@ -39,7 +39,7 @@ function getOrderDisplayStatus(order) {
     return {
       key: 'unfulfilled',
       label: 'New — Ready to Pack',
-      badgeClass: 'bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40',
+      badgeClass: 'bg-[#FBEAE5] text-[#8F3D29] border border-[#E5B8AA]',
     };
   }
   if (order.paymentStatus === 'refunded' || order.status === 'refunded') {
@@ -73,7 +73,7 @@ function getOrderDisplayStatus(order) {
       return {
         key: 'unfulfilled',
         label: 'New — Ready to Pack',
-        badgeClass: 'bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40',
+        badgeClass: 'bg-[#FBEAE5] text-[#8F3D29] border border-[#E5B8AA]',
       };
   }
 }
@@ -436,7 +436,7 @@ function AdminOrdersPrototype() {
           >
             <div className="flex items-center justify-between text-xs text-[#3B2A22]/75 font-medium">
               <span>To Pack</span>
-              <Clock className="w-4 h-4 text-[#92400E]" />
+              <Clock className="w-4 h-4 text-[#8F3D29]" />
             </div>
             <p className="font-serif text-2xl sm:text-3xl text-[#2B201D] mt-1.5">
               {metrics.toPack}
@@ -575,7 +575,7 @@ function AdminOrdersPrototype() {
                     </p>
 
                     {firstPersonalizedItem && (
-                      <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-[#FEF3C7]/85 border border-[#F59E0B]/40 text-[11px] text-[#92400E] flex items-center gap-1.5">
+                      <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-[#FBEAE5]/85 border border-[#E5B8AA] text-[11px] text-[#8F3D29] flex items-center gap-1.5">
                         <MessageSquare className="w-3 h-3 flex-shrink-0" />
                         <span className="truncate font-medium">
                           Note: “{firstPersonalizedItem.personalizationNote}”
@@ -1003,10 +1003,10 @@ function AdminOrdersPrototype() {
                                 </div>
 
                                 {item.personalizationNote && (
-                                  <div className="mt-2.5 p-2.5 rounded-xl bg-[#FEF3C7] border border-[#F59E0B]/40 flex items-start gap-2">
-                                    <MessageSquare className="w-3.5 h-3.5 text-[#92400E] flex-shrink-0 mt-0.5" />
+                                  <div className="mt-2.5 p-2.5 rounded-xl bg-[#FBEAE5] border border-[#E5B8AA] flex items-start gap-2">
+                                    <MessageSquare className="w-3.5 h-3.5 text-[#8F3D29] flex-shrink-0 mt-0.5" />
                                     <p className="text-xs text-[#2B201D]">
-                                      <span className="font-bold text-[#92400E] uppercase text-[10px] tracking-wider mr-1.5">
+                                      <span className="font-bold text-[#8F3D29] uppercase text-[10px] tracking-wider mr-1.5">
                                         Personalization:
                                       </span>
                                       <strong className="font-semibold">
@@ -1249,7 +1249,7 @@ function AdminOrdersPrototype() {
                           <p className="text-[11px] text-[#2B201D]/65">{item.variantLabel}</p>
                         )}
                         {item.personalizationNote && (
-                          <p className="text-[11px] text-[#92400E] mt-0.5">
+                          <p className="text-[11px] text-[#8F3D29] mt-0.5">
                             Note: “{item.personalizationNote}”
                           </p>
                         )}

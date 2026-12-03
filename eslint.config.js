@@ -12,6 +12,7 @@ export default defineConfig([
     'playwright-report',
     'functions/index.js',
     'functions/node_modules',
+    'functions/shared',
   ]),
   {
     files: ['src/**/*.{js,jsx}'],

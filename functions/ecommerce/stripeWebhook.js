@@ -4,9 +4,10 @@ import {
   Currency,
   FulfillmentStatus,
   PaymentStatus,
-} from '../../shared/schemas/enums.js';
-import { OrderDocSchema } from '../../shared/schemas/order.js';
-import { generateOrderNumber } from '../../shared/utils/orderNumber.js';
+} from '../shared/schemas/enums.js';
+import { OrderDocSchema } from '../shared/schemas/order.js';
+import { generateOrderNumber } from '../shared/utils/orderNumber.js';
+import { buildBuyerRefundOrDelayEmail } from './emailTemplates.js';
 
 export const PROCESSED_EVENT_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 export const RECEIPT_ACCESS_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -53,6 +54,8 @@ export async function handleStripeWebhook({
   hmacPepper,
   db,
   stripe,
+  sendRefundEmail = null,
+  sendEmail = null,
   nowMs = Date.now(),
 }) {
   if (!rawBody || !signature) {
@@ -137,12 +140,18 @@ export async function handleStripeWebhook({
       const oversellNotes = [];
       let maxLeadDays = 2;
 
-      const updatedProducts = new Map();
+      const updatedProductVariants = new Map();
       for (const item of intent.items) {
         const snap = productSnaps.get(item.sku);
         if (!snap) continue;
-        const productData = updatedProducts.get(item.sku) || structuredClone(snap.data());
-        const variant = productData.directCheckout?.variants?.find((v) => v.id === item.variantId);
+        const rawProduct = snap.data();
+        const variants =
+          updatedProductVariants.get(item.sku) ||
+          (rawProduct.directCheckout?.variants || []).map((v) => ({
+            ...v,
+            ...(v.fulfillment ? { fulfillment: { ...v.fulfillment } } : {}),
+          }));
+        const variant = variants.find((v) => v.id === item.variantId);
         if (variant) {
           maxLeadDays = Math.max(
             maxLeadDays,
@@ -158,9 +167,9 @@ export async function handleStripeWebhook({
             } else {
               variant.fulfillment.stockCount -= item.quantity;
             }
+            updatedProductVariants.set(item.sku, variants);
           }
         }
-        updatedProducts.set(item.sku, productData);
       }
 
       const rawEmail = (session.customer_details?.email || '').trim();
@@ -169,22 +178,27 @@ export async function handleStripeWebhook({
       const shippingDetails = session.shipping_details || {};
       const addr = shippingDetails.address || {};
 
+      const existingOrderData = existingOrderDoc?.data();
       const orderId = existingOrderDoc
         ? existingOrderDoc.id
         : `ord_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const orderNumber = existingOrderDoc
-        ? existingOrderDoc.data().orderNumber
+        ? existingOrderData.orderNumber
         : generateOrderNumber({ year: nowDate.getUTCFullYear() });
 
       // Out-of-order protection: never overwrite REFUNDED or DISPUTED with PAID
-      const existingPaymentStatus = existingOrderDoc?.data()?.paymentStatus;
+      const existingPaymentStatus = existingOrderData?.paymentStatus;
       const resolvedPaymentStatus =
         existingPaymentStatus === PaymentStatus.REFUNDED ||
         existingPaymentStatus === PaymentStatus.DISPUTED
           ? existingPaymentStatus
           : PaymentStatus.PAID;
 
+      const existingEvents = Array.isArray(existingOrderData?.fulfillmentEvents)
+        ? existingOrderData.fulfillmentEvents
+        : [];
       const fulfillmentEvents = [
+        ...existingEvents,
         {
           type: 'PAID',
           label: 'Stripe Checkout payment confirmed',
@@ -206,7 +220,7 @@ export async function handleStripeWebhook({
         orderId,
         orderNumber,
         paymentStatus: resolvedPaymentStatus,
-        fulfillmentStatus: existingOrderDoc?.data()?.fulfillmentStatus || FulfillmentStatus.NEW,
+        fulfillmentStatus: existingOrderData?.fulfillmentStatus || FulfillmentStatus.NEW,
         customerEmail: rawEmail,
         customerEmailNormalized: normalizedEmail,
         customerEmailHmac: emailHmac,
@@ -229,27 +243,36 @@ export async function handleStripeWebhook({
         taxCents: session.total_details?.amount_tax ?? 0,
         discountCents: session.total_details?.amount_discount ?? 0,
         grandTotalCents: session.amount_total,
-        refundedCents: existingOrderDoc?.data()?.refundedCents ?? 0,
+        refundedCents: existingOrderData?.refundedCents ?? 0,
+        ...(typeof existingOrderData?.pendingRefundCents === 'number'
+          ? { pendingRefundCents: existingOrderData.pendingRefundCents }
+          : {}),
+        ...(Array.isArray(existingOrderData?.pendingRefundKeys)
+          ? { pendingRefundKeys: existingOrderData.pendingRefundKeys }
+          : {}),
         items: intent.items,
         ...(intent.gift ? { gift: intent.gift } : {}),
         tosAcceptedAt: nowDate,
         policyVersion: intent.policyVersion,
         promisedShipByDate: addBusinessDays(nowDate, maxLeadDays),
-        shipments: existingOrderDoc?.data()?.shipments || [],
+        shipments: existingOrderData?.shipments || [],
         fulfillmentEvents,
-        needsInventoryReview,
+        needsInventoryReview: Boolean(existingOrderData?.needsInventoryReview) || needsInventoryReview,
         stripeSessionId: session.id,
         stripePaymentIntentId: String(session.payment_intent),
         ...(session.customer ? { stripeCustomerId: String(session.customer) } : {}),
-        createdAt: nowDate,
+        createdAt: existingOrderData?.createdAt || nowDate,
         paidAt: nowDate,
         updatedAt: nowDate,
         receiptAccessExpiresAt: new Date(nowMs + RECEIPT_ACCESS_TTL_MS),
       });
 
       // Perform all writes atomically
-      for (const [sku, updatedData] of updatedProducts.entries()) {
-        tx.set(db.collection('products').doc(sku), { ...updatedData, updatedAt: nowDate });
+      for (const [sku, updatedVariants] of updatedProductVariants.entries()) {
+        tx.update(db.collection('products').doc(sku), {
+          'directCheckout.variants': updatedVariants,
+          updatedAt: nowDate,
+        });
       }
       tx.set(db.collection('orders').doc(orderId), orderDoc);
       tx.update(intentRef, { status: CheckoutIntentStatus.CONVERTED });
@@ -299,12 +322,35 @@ export async function handleStripeWebhook({
       );
 
       let updatedOrderId = null;
+      let refundEmailPayload = null;
       if (!orderQuerySnap.empty) {
         const orderDocSnap = orderQuerySnap.docs[0];
         const order = orderDocSnap.data();
         updatedOrderId = orderDocSnap.id;
 
+        const customerRef = order.customerEmailHmac
+          ? db.collection('customers').doc(order.customerEmailHmac)
+          : null;
+        const customerSnap = customerRef ? await tx.get(customerRef) : null;
+
+        const prevRefundedCents = order.refundedCents || 0;
         const refundedCents = Math.min(order.grandTotalCents, charge.amount_refunded ?? 0);
+        const deltaRefundedCents = Math.max(0, refundedCents - prevRefundedCents);
+        const nextPendingRefundCents = Math.max(
+          0,
+          (order.pendingRefundCents || 0) - deltaRefundedCents
+        );
+        const settledKeys = new Set(
+          (charge.refunds?.data || [])
+            .map((r) => r?.metadata?.idempotencyKey)
+            .filter((k) => typeof k === 'string' && k.length > 0)
+        );
+        const existingPendingKeys = order.pendingRefundKeys || [];
+        const nextPendingRefundKeys =
+          nextPendingRefundCents === 0
+            ? []
+            : existingPendingKeys.filter((k) => !settledKeys.has(k));
+
         const isFullRefund = refundedCents >= order.grandTotalCents;
         const nextPaymentStatus =
           order.paymentStatus === PaymentStatus.DISPUTED
@@ -339,11 +385,36 @@ export async function handleStripeWebhook({
 
         tx.update(orderDocSnap.ref, {
           refundedCents,
+          pendingRefundCents: nextPendingRefundCents,
+          pendingRefundKeys: nextPendingRefundKeys,
           paymentStatus: nextPaymentStatus,
           fulfillmentStatus: nextFulfillmentStatus,
           fulfillmentEvents: nextEvents,
           updatedAt: nowDate,
         });
+
+        if (customerSnap?.exists && deltaRefundedCents > 0) {
+          const customer = customerSnap.data();
+          const countedRefundIds = customer.countedRefundIds || [];
+          if (!countedRefundIds.includes(event.id)) {
+            tx.update(customerRef, {
+              lifetimeSpendCents: Math.max(0, (customer.lifetimeSpendCents || 0) - deltaRefundedCents),
+              countedRefundIds: [...countedRefundIds, event.id],
+              updatedAt: nowDate,
+            });
+          }
+        }
+
+        if (order.customerEmail) {
+          const emailRefundCents = deltaRefundedCents > 0 ? deltaRefundedCents : refundedCents;
+          if (emailRefundCents > 0) {
+            refundEmailPayload = buildBuyerRefundOrDelayEmail(order, {
+              kind: 'refund',
+              refundCents: emailRefundCents,
+              eventId: event.id,
+            });
+          }
+        }
       }
 
       tx.set(eventRef, {
@@ -353,7 +424,7 @@ export async function handleStripeWebhook({
         processedAt: nowDate,
         expiresAt: eventExpiresAt,
       });
-      return { duplicate: false, handled: true, orderId: updatedOrderId };
+      return { duplicate: false, handled: true, orderId: updatedOrderId, refundEmailPayload };
     }
 
     // --- 4. charge.dispute.created ---
@@ -377,7 +448,7 @@ export async function handleStripeWebhook({
             {
               type: 'DISPUTED',
               label: 'Stripe dispute opened — fulfillment locked',
-              note: dispute.reason ? `Reason: ${dispute.reason}` : undefined,
+              ...(dispute?.reason ? { note: `Reason: ${dispute.reason}` } : {}),
               actor: 'stripe_webhook',
               at: nowMs,
             },
@@ -407,5 +478,16 @@ export async function handleStripeWebhook({
     return { duplicate: false, handled: false, eventType: event.type };
   });
 
-  return { statusCode: 200, body: { received: true, ...txResult } };
+  const { refundEmailPayload, ...publicTxResult } = txResult;
+  const dispatchRefundEmail =
+    typeof sendRefundEmail === 'function'
+      ? sendRefundEmail
+      : typeof sendEmail === 'function'
+      ? sendEmail
+      : null;
+  if (dispatchRefundEmail && !publicTxResult.duplicate && refundEmailPayload) {
+    await dispatchRefundEmail(refundEmailPayload);
+  }
+
+  return { statusCode: 200, body: { received: true, ...publicTxResult } };
 }

@@ -4,13 +4,8 @@ import {
   ArrowLeft,
   Lock,
   CreditCard,
-  CheckCircle2,
   UserCheck,
-  Mail,
-  MapPin,
-  ArrowRight,
   Loader2,
-  X,
   LifeBuoy,
 } from 'lucide-react';
 import { formatCents } from '../../data/prototypeCatalog';
@@ -42,7 +37,6 @@ function SimulatedStripeCheckout({ isOpen, onClose, cart, totals }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [error, setError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
 
   if (!isOpen) return null;
@@ -50,7 +44,6 @@ function SimulatedStripeCheckout({ isOpen, onClose, cart, totals }) {
   const handleCloseModal = () => {
     setError('');
     setIsProcessing(false);
-    setConfirmedOrder(null);
     setIsSupportOpen(false);
     onClose();
   };
@@ -91,206 +84,21 @@ function SimulatedStripeCheckout({ isOpen, onClose, cart, totals }) {
           cart,
         });
         clearCart();
-        setConfirmedOrder(order);
         setIsProcessing(false);
+        setIsSupportOpen(false);
+        setForm(INITIAL_FORM);
+        onClose();
+        navigate(
+          `/order/success?session_id=${encodeURIComponent(
+            order.stripeSessionId || order.id || order.orderId
+          )}`
+        );
       } catch (err) {
         setError(err.message || 'Unable to complete checkout.');
         setIsProcessing(false);
       }
     }, 850);
   };
-
-  const handleGoToFulfillment = () => {
-    handleCloseModal();
-    navigate('/admin/orders');
-  };
-
-  const handleTrackConfirmedOrder = () => {
-    const orderId = confirmedOrder?.orderId || '';
-    const email = confirmedOrder?.customerEmail || '';
-    handleCloseModal();
-    navigate(
-      `/order/lookup?orderId=${encodeURIComponent(orderId)}&email=${encodeURIComponent(email)}`
-    );
-  };
-
-  // --- Confirmation Screen ---
-  if (confirmedOrder) {
-    const firstName = confirmedOrder.customerName.split(' ')[0] || 'there';
-
-    return (
-      <div
-        className="fixed inset-0 z-[70] bg-[#FDFBF9] overflow-y-auto"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Order Confirmation"
-      >
-        <div className="min-h-screen flex items-center justify-center p-4 sm:p-8">
-          <div className="w-full max-w-2xl bg-white rounded-3xl border border-[#E9DEC4] shadow-2xl overflow-hidden">
-            {/* Top confirmation banner */}
-            <div className="bg-[#F4ECE1]/60 border-b border-[#E9DEC4] px-6 sm:px-10 py-8 text-center relative">
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="absolute top-5 right-5 p-2 rounded-full bg-white hover:bg-[#FDFBF9] text-[#2B201D]/60 hover:text-[#2B201D] border border-[#E9DEC4]"
-                aria-label="Close confirmation"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <div className="w-14 h-14 rounded-full bg-[#E8F3EC] text-[#1B4332] border border-[#B7D7C2] flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 className="w-8 h-8" />
-              </div>
-
-              <div className="inline-flex items-center gap-2 mb-3">
-                <span className="px-3 py-1 rounded-full bg-[#E8F3EC] text-[#1B4332] border border-[#B7D7C2] text-[11px] font-semibold tracking-wide">
-                  Payment Confirmed
-                </span>
-                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wider">
-                  TEST MODE
-                </span>
-              </div>
-
-              <h2 className="font-serif text-2xl sm:text-3xl font-light text-[#B8725C]">
-                Thank you, {firstName}!
-              </h2>
-              <p className="text-xs text-[#2B201D]/75 mt-2">
-                Order <span className="font-mono font-semibold text-[#2B201D]">{confirmedOrder.orderId}</span> is confirmed — we&apos;ll start packing it soon.
-              </p>
-
-              <div className="inline-flex items-center gap-1.5 mt-3 text-xs text-[#1B4332] bg-white px-3.5 py-1.5 rounded-full border border-[#B7D7C2]">
-                <Mail className="w-3.5 h-3.5" />
-                <span>Confirmation email sent to {confirmedOrder.customerEmail}</span>
-              </div>
-            </div>
-
-            {/* Receipt Body */}
-            <div className="p-6 sm:p-10 space-y-6">
-              {/* Items */}
-              <div>
-                <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#AA6767] mb-3">
-                  Order Summary
-                </h3>
-                <div className="divide-y divide-[#E9DEC4]/60 border border-[#E9DEC4] rounded-2xl overflow-hidden bg-[#FDFBF9]/50">
-                  {confirmedOrder.items.map((item) => (
-                    <div key={item.lineKey} className="p-4 flex items-start gap-3.5">
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title}
-                        className="w-14 h-14 rounded-xl object-cover border border-[#E9DEC4] flex-shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-[#2B201D] leading-snug">
-                          {item.title}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-[#2B201D]/65">
-                          {item.variantLabel && <span>{item.variantLabel}</span>}
-                          <span>· Qty {item.quantity}</span>
-                        </div>
-                        {item.personalizationNote && (
-                          <p className="mt-1.5 text-xs text-[#B8725C] bg-[#F4ECE1]/70 px-2.5 py-1 rounded-lg inline-block">
-                            Note: “{item.personalizationNote}”
-                          </p>
-                        )}
-                      </div>
-                      <span className="text-sm font-semibold text-[#2B201D] whitespace-nowrap">
-                        {formatCents(item.lineTotalCents)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Shipping & Totals grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                <div className="p-4 rounded-2xl bg-[#FDFBF9] border border-[#E9DEC4]">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-[#AA6767] flex items-center gap-1.5 mb-2">
-                    <MapPin className="w-3.5 h-3.5" /> Shipping To
-                  </p>
-                  <p className="text-xs font-semibold text-[#2B201D]">
-                    {confirmedOrder.customerName}
-                  </p>
-                  <p className="text-xs text-[#2B201D]/75 mt-0.5 leading-relaxed">
-                    {confirmedOrder.shippingAddress.line1}
-                    {confirmedOrder.shippingAddress.line2 ? `, ${confirmedOrder.shippingAddress.line2}` : ''}
-                    <br />
-                    {confirmedOrder.shippingAddress.city}, {confirmedOrder.shippingAddress.state}{' '}
-                    {confirmedOrder.shippingAddress.postalCode}
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#FDFBF9] border border-[#E9DEC4] space-y-1.5 text-xs">
-                  <div className="flex justify-between text-[#2B201D]/75">
-                    <span>Subtotal</span>
-                    <span>{formatCents(confirmedOrder.subtotalCents)}</span>
-                  </div>
-                  <div className="flex justify-between text-[#2B201D]/75">
-                    <span>Shipping</span>
-                    <span className={confirmedOrder.shippingCents === 0 ? 'text-[#5C7259] font-semibold' : ''}>
-                      {confirmedOrder.shippingCents === 0 ? 'Free' : formatCents(confirmedOrder.shippingCents)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[#2B201D]/75">
-                    <span>Estimated Tax</span>
-                    <span>{formatCents(confirmedOrder.taxCents)}</span>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-[#E9DEC4] text-sm font-semibold text-[#2B201D]">
-                    <span>Total Paid</span>
-                    <span className="text-[#B8725C]">{formatCents(confirmedOrder.grandTotalCents)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="flex-1 py-3 px-4 rounded-full border border-[#E9DEC4] hover:bg-[#F4ECE1] text-[#2B201D] text-xs font-semibold uppercase tracking-wider transition-colors"
-                >
-                  Continue Shopping
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTrackConfirmedOrder}
-                  className="flex-1 py-3 px-4 rounded-full border border-[#B8725C] text-[#B8725C] hover:bg-[#F4ECE1] text-xs font-semibold uppercase tracking-wider transition-colors"
-                >
-                  Track This Order
-                </button>
-                <button
-                  type="button"
-                  onClick={handleGoToFulfillment}
-                  className="flex-1 py-3 px-4 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-md transition-colors inline-flex items-center justify-center gap-2"
-                >
-                  <span>Fulfillment View</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => setIsSupportOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] text-[#2B201D]/60 hover:text-[#B8725C] underline underline-offset-2"
-                >
-                  <LifeBuoy className="w-3.5 h-3.5" />
-                  <span>Having issues with your order?</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        {isSupportOpen && (
-          <SupportIssueModal
-            isOpen
-            onClose={() => setIsSupportOpen(false)}
-            defaultContext="Checkout"
-            orderNumber={confirmedOrder.orderId}
-          />
-        )}
-      </div>
-    );
-  }
 
   // --- Stripe Hosted Checkout Split Screen ---
   return (
@@ -318,7 +126,7 @@ function SimulatedStripeCheckout({ isOpen, onClose, cart, totals }) {
               <span className="font-serif text-lg font-semibold text-[#2B201D]">
                 Triya Designs
               </span>
-              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wider">
+              <span className="px-2 py-0.5 rounded bg-[#FBEAE5] text-[#8F3D29] border border-[#E5B8AA] text-[10px] font-bold uppercase tracking-wider">
                 TEST MODE
               </span>
             </div>
@@ -500,7 +308,7 @@ function SimulatedStripeCheckout({ isOpen, onClose, cart, totals }) {
                 <span className="block text-xs font-medium text-[#2B201D]/80">
                   Payment method
                 </span>
-                <span className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-medium">
+                <span className="text-[11px] text-[#8F3D29] bg-[#FBEAE5] border border-[#E5B8AA] px-2 py-0.5 rounded font-medium">
                   Test card · No real charge
                 </span>
               </div>

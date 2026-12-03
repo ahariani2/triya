@@ -86,9 +86,12 @@ export async function handleSubmitB2BQuote({
   let fcmSentCount = 0;
   if (typeof sendFcm === 'function') {
     const devicesSnap = await db.collection('metadata').doc('admin_devices').get();
-    const tokens = devicesSnap.exists && Array.isArray(devicesSnap.data()?.tokens)
-      ? devicesSnap.data().tokens.filter((t) => typeof t === 'string' && t.trim().length > 0)
+    const rawTokens = devicesSnap.exists && Array.isArray(devicesSnap.data()?.tokens)
+      ? devicesSnap.data().tokens
       : [];
+    const tokens = rawTokens
+      .map((t) => (typeof t === 'string' ? t.trim() : typeof t?.token === 'string' ? t.token.trim() : ''))
+      .filter((t) => t.length > 0);
     if (tokens.length > 0) {
       await sendFcm({
         tokens,

@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { FulfillmentStatus, ShippingCarrierSchema } from '../../shared/schemas/enums.js';
-import { buildTrackingUrl } from '../../shared/utils/sanitize.js';
-import { assertValidFulfillmentTransition } from '../../shared/utils/stateMachine.js';
+import { FulfillmentStatus, ShippingCarrierSchema } from '../shared/schemas/enums.js';
+import { buildTrackingUrl } from '../shared/utils/sanitize.js';
+import { assertValidFulfillmentTransition } from '../shared/utils/stateMachine.js';
 import { assertVerifiedAdmin } from './adminAuth.js';
 import {
   buildBuyerOrderShippedEmail,
@@ -78,6 +78,17 @@ export async function handleAdminUpdateFulfillment({
     const order = snap.data();
 
     if (req.action === 'SEND_DELAY_NOTICE') {
+      if (
+        order.fulfillmentStatus !== FulfillmentStatus.NEW &&
+        order.fulfillmentStatus !== FulfillmentStatus.PACKED
+      ) {
+        const err = new Error(
+          `Delay notice is only allowed for NEW or PACKED orders (current: ${order.fulfillmentStatus})`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+
       const nextEvents = [
         ...(order.fulfillmentEvents || []),
         {
@@ -126,6 +137,7 @@ export async function handleAdminUpdateFulfillment({
         currentStatus: order.fulfillmentStatus,
         targetStatus: FulfillmentStatus.SHIPPED,
         shipment: { carrier: req.carrier, trackingNumber: req.trackingNumber },
+        action: req.action,
       });
 
       const shipmentId = `shp_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -192,12 +204,16 @@ export async function handleAdminUpdateFulfillment({
         buildBuyerOrderShippedEmail(txResult.order, txResult.shipment, req.note || '')
       );
     } else if (txResult.action === 'SEND_DELAY_NOTICE') {
+      const deterministicEventId = createHash('sha256')
+        .update(req.revisedShipDate.trim())
+        .digest('hex')
+        .slice(0, 12);
       await sendEmail(
         buildBuyerRefundOrDelayEmail(txResult.order, {
           kind: 'delay',
           revisedShipDate: req.revisedShipDate,
           note: req.note || '',
-          eventId: String(nowMs),
+          eventId: deterministicEventId,
         })
       );
     }

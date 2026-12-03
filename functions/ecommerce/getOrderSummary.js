@@ -1,4 +1,4 @@
-import { CheckoutIntentStatus } from '../../shared/schemas/enums.js';
+import { CheckoutIntentStatus } from '../shared/schemas/enums.js';
 
 function toEpochMs(value) {
   if (!value) return 0;

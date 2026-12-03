@@ -15,15 +15,22 @@ test.describe('Triya Designs E-Commerce Milestone 1 CUJs', () => {
     mkdirSync(SCREENSHOT_DIR, { recursive: true });
   });
 
-  test('CUJ 1: Storefront browse, category filter, and hybrid DIGITAL companion link', async ({
+  test('CUJ 1: Storefront browse, category filter, and hybrid DIGITAL companion link inside modal', async ({
     page,
   }) => {
     await goToStorefront(page);
 
-    // Verify hybrid DIGITAL companion link on physical SKU
+    // Verify hybrid DIGITAL companion link is NOT shown on the product card itself
+    await expect(page.getByTestId('digital-companion-TR-CONF-NAME')).toHaveCount(0);
+
+    // Open product detail modal and verify hybrid DIGITAL companion link inside the modal
+    await page
+      .getByRole('heading', { name: /Custom Name Confetti/i })
+      .click();
     const digitalCompanionLink = page.getByTestId('digital-companion-TR-CONF-NAME');
     await expect(digitalCompanionLink).toBeVisible();
     await expect(digitalCompanionLink).toContainText('Prefer to DIY?');
+    await page.getByRole('button', { name: 'Close product modal' }).click();
 
     // Filter by category tag
     await page.getByRole('button', { name: 'Confetti', exact: true }).click();
@@ -119,7 +126,7 @@ test.describe('Triya Designs E-Commerce Milestone 1 CUJs', () => {
 
   test('CUJ 4: Order Lookup (/order/lookup) privacy-safe status view', async ({ page }) => {
     await goToStorefront(page);
-    await page.getByRole('link', { name: 'Track Order' }).click();
+    await page.getByRole('link', { name: 'Track Order' }).first().click();
 
     await expect(page.getByRole('heading', { name: 'Track Your Order' })).toBeVisible();
 
@@ -210,7 +217,7 @@ test.describe('Triya Designs E-Commerce Milestone 1 CUJs', () => {
     await expect(page.getByRole('heading', { name: 'Frequently Asked Questions' })).toBeVisible();
     await expect(page.getByText(/flat \$4\.99/i)).toBeVisible();
 
-    await page.getByRole('link', { name: /Shipping & Returns/i }).click();
+    await page.getByRole('link', { name: /Shipping & Returns/i }).first().click();
     await expect(page.getByRole('heading', { name: 'Shipping & Return Policy' })).toBeVisible();
     await expect(page.getByText(/Draft for Owner Review/i)).toBeVisible();
 

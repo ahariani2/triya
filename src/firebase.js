@@ -52,11 +52,15 @@ if (isFirebaseConfigured) {
       emulatorsConnected = true;
     }
 
-    // Safe initialization for Analytics (skip in emulator mode; handle blocked cookies/IndexedDB)
-    if (!useEmulators && firebaseConfig.measurementId) {
+    // Safe initialization for Analytics (skip in emulator mode or when GPC is enabled; handle blocked cookies/IndexedDB)
+    const isGpcEnabled =
+      typeof navigator !== 'undefined' && navigator.globalPrivacyControl === true;
+    if (!useEmulators && !isGpcEnabled && firebaseConfig.measurementId) {
       isSupported()
         .then((supported) => {
-          if (supported) {
+          const gpcStillDisabled =
+            typeof navigator === 'undefined' || navigator.globalPrivacyControl !== true;
+          if (supported && gpcStillDisabled) {
             analytics = getAnalytics(app);
           }
         })

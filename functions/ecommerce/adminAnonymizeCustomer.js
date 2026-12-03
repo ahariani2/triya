@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { assertVerifiedAdmin } from './adminAuth.js';
 import { computeEmailHmac } from './stripeWebhook.js';
@@ -10,8 +11,9 @@ const AnonymizeRequestSchema = z
 
 /**
  * Pure, dependency-injected `adminAnonymizeCustomer` DSAR handler (TDD v2.1 §4 & Legal §6).
- * Scrubs PII (name, email, phone, street address, notes) across `orders`, `customers/{emailHmac}`
- * (+ `notes/` subcollection), and `support_tickets`, while preserving anonymized financial/tax totals.
+ * Scrubs PII (name, email, phone, street address, gift message, notes, files) across `orders`,
+ * `customers/{emailHmac}` (+ `notes/` and `files/` subcollections), and `support_tickets`,
+ * while preserving anonymized financial/tax totals.
  */
 export async function handleAdminAnonymizeCustomer({
   authToken,
@@ -28,7 +30,8 @@ export async function handleAdminAnonymizeCustomer({
     throw err;
   }
 
-  const normalizedEmail = parsed.data.email.toLowerCase();
+  const rawEmail = parsed.data.email.trim();
+  const normalizedEmail = rawEmail.toLowerCase();
   const emailHmac = computeEmailHmac(normalizedEmail, hmacPepper);
   const nowDate = new Date(nowMs);
   const redactedEmail = `redacted+${emailHmac.slice(0, 12)}@anonymized.invalid`;
@@ -45,7 +48,7 @@ export async function handleAdminAnonymizeCustomer({
       customerEmail: redactedEmail,
       customerEmailNormalized: redactedEmail,
       customerName: 'Redacted Customer',
-      customerPhone: null,
+      customerPhone: FieldValue.delete(),
       shippingAddress: {
         recipientName: 'Redacted',
         line1: 'Redacted',
@@ -54,6 +57,13 @@ export async function handleAdminAnonymizeCustomer({
         postalCode: '00000',
         country: 'US',
       },
+      ...(order.gift
+        ? {
+            gift: {
+              ...(order.gift.message ? { message: '[REDACTED]' } : {}),
+            },
+          }
+        : {}),
       items: (order.items || []).map((item) => {
         const { personalizationNote, ...rest } = item;
         return personalizationNote ? { ...rest, personalizationNote: '[REDACTED]' } : rest;
@@ -64,7 +74,7 @@ export async function handleAdminAnonymizeCustomer({
     });
   }
 
-  // 2. Scrub customers/{emailHmac} and delete notes/ subcollection
+  // 2. Scrub customers/{emailHmac} and delete notes/ and files/ subcollections
   const customerRef = db.collection('customers').doc(emailHmac);
   const customerSnap = await customerRef.get();
   let customerScrubbed = false;
@@ -73,24 +83,42 @@ export async function handleAdminAnonymizeCustomer({
       email: redactedEmail,
       emailNormalized: redactedEmail,
       name: 'Redacted Customer',
-      phone: null,
+      phone: FieldValue.delete(),
       anonymized: true,
       updatedAt: nowDate,
     });
     customerScrubbed = true;
   }
 
-  const notesSnap = await customerRef.collection('notes').get();
-  await Promise.all(notesSnap.docs.map((d) => d.ref.delete()));
+  const [notesSnap, filesSnap] = await Promise.all([
+    customerRef.collection('notes').get(),
+    customerRef.collection('files').get(),
+  ]);
+  await Promise.all([
+    ...notesSnap.docs.map((d) => d.ref.delete()),
+    ...filesSnap.docs.map((d) => d.ref.delete()),
+  ]);
 
-  // 3. Scrub support_tickets matching email
-  const ticketsSnap = await db
-    .collection('support_tickets')
-    .where('email', '==', parsed.data.email)
-    .get();
-  for (const tSnap of ticketsSnap.docs) {
+  // 3. Scrub support_tickets matching email case-insensitively (plus raw fallback for legacy docs)
+  const ticketDocsById = new Map();
+  const ticketQueries = [
+    db.collection('support_tickets').where('emailNormalized', '==', normalizedEmail).get(),
+    db.collection('support_tickets').where('email', '==', normalizedEmail).get(),
+  ];
+  if (rawEmail !== normalizedEmail) {
+    ticketQueries.push(db.collection('support_tickets').where('email', '==', rawEmail).get());
+  }
+  const ticketSnaps = await Promise.all(ticketQueries);
+  for (const snap of ticketSnaps) {
+    for (const d of snap.docs) {
+      ticketDocsById.set(d.id, d);
+    }
+  }
+
+  for (const tSnap of ticketDocsById.values()) {
     await tSnap.ref.update({
       email: redactedEmail,
+      emailNormalized: redactedEmail,
       message: '[REDACTED BY DSAR]',
       status: 'RESOLVED',
     });
@@ -103,7 +131,8 @@ export async function handleAdminAnonymizeCustomer({
       ordersAnonymized: ordersSnap.size,
       customerScrubbed,
       notesDeleted: notesSnap.size,
-      supportTicketsScrubbed: ticketsSnap.size,
+      filesDeleted: filesSnap.size,
+      supportTicketsScrubbed: ticketDocsById.size,
     },
   };
 }

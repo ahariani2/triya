@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Milestone 5A Google Sheet CSV -> Firestore `products/{sku}` Migration Utility.
  *

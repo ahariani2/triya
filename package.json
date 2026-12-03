@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore --project demo-triya-designs \"vitest run --config vitest.rules.config.js\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "sync:shared": "node scripts/sync-functions-shared.mjs"
   },
   "dependencies": {
     "autoprefixer": "^10.5.0",

@@ -1,6 +1,6 @@
-import { FulfillmentStatus } from '../../shared/schemas/enums.js';
+import { FulfillmentStatus } from '../shared/schemas/enums.js';
 import { ADMIN_ALERT_EMAIL, FROM_ADDRESS } from './emailTemplates.js';
-import { escapeHtml } from '../../shared/utils/sanitize.js';
+import { escapeHtml } from '../shared/utils/sanitize.js';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 

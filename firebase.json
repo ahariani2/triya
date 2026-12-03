@@ -41,6 +41,38 @@
     ],
     "rewrites": [
       {
+        "source": "/api/createCheckoutSession",
+        "function": "createCheckoutSession"
+      },
+      {
+        "source": "/api/stripeWebhook",
+        "function": "stripeWebhook"
+      },
+      {
+        "source": "/api/getOrderSummary",
+        "function": "getOrderSummary"
+      },
+      {
+        "source": "/api/lookupOrder",
+        "function": "lookupOrder"
+      },
+      {
+        "source": "/api/submitSupportIssue",
+        "function": "submitSupportIssue"
+      },
+      {
+        "source": "/api/adminUpdateFulfillment",
+        "function": "adminUpdateFulfillment"
+      },
+      {
+        "source": "/api/adminIssueRefund",
+        "function": "adminIssueRefund"
+      },
+      {
+        "source": "/api/adminAnonymizeCustomer",
+        "function": "adminAnonymizeCustomer"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

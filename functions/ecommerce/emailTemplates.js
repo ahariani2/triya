@@ -1,5 +1,5 @@
-import { formatCurrencyCents } from '../../shared/utils/money.js';
-import { escapeHtml } from '../../shared/utils/sanitize.js';
+import { formatCurrencyCents } from '../shared/utils/money.js';
+import { escapeHtml } from '../shared/utils/sanitize.js';
 
 export const FROM_ADDRESS = 'Triya Designs <orders@triyadesigns.com>';
 export const REPLY_TO_ADDRESS = 'support@triyadesigns.com';

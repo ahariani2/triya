@@ -5,8 +5,13 @@ import {
   getProductUnitPriceCents,
 } from '../data/prototypeCatalog';
 
-export const FLAT_SHIPPING_CENTS = 599; // $5.99
-export const FREE_SHIPPING_THRESHOLD_CENTS = 5000; // $50.00
+import {
+  DEFAULT_FREE_SHIPPING_THRESHOLD_CENTS,
+  DEFAULT_SHIPPING_RATE_CENTS,
+} from '../../shared/utils/money';
+
+export const FLAT_SHIPPING_CENTS = DEFAULT_SHIPPING_RATE_CENTS; // $4.99
+export const FREE_SHIPPING_THRESHOLD_CENTS = DEFAULT_FREE_SHIPPING_THRESHOLD_CENTS; // $35.00
 export const ESTIMATED_TAX_RATE = 0.07;
 export const PROTOTYPE_UPDATED_EVENT = 'triya_prototype_updated';
 
@@ -373,6 +378,7 @@ export function createSimulatedOrder({ customerName, customerEmail, shippingAddr
 
   const newOrder = {
     orderId,
+    stripeSessionId: `cs_demo_${orderId}`,
     createdAt: nowIso,
     status: 'paid',
     paymentStatus: 'paid',

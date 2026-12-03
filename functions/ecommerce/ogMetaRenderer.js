@@ -1,6 +1,6 @@
-import { ProductDocSchema } from '../../shared/schemas/product.js';
-import { formatCurrencyCents } from '../../shared/utils/money.js';
-import { escapeHtml } from '../../shared/utils/sanitize.js';
+import { ProductDocSchema } from '../shared/schemas/product.js';
+import { formatCurrencyCents } from '../shared/utils/money.js';
+import { escapeHtml } from '../shared/utils/sanitize.js';
 
 /**
  * Inject dynamic OpenGraph meta tags for `/product/:sku` social link unfurling
