@@ -112,6 +112,8 @@ export function adaptProductDocForStorefront(doc) {
     leadTimeText,
     variants: uiVariants,
     allowPersonalization: Boolean(doc.directCheckout?.personalization),
+    personalizationRequired: Boolean(doc.directCheckout?.personalization?.required),
+    personalizationMaxLength: doc.directCheckout?.personalization?.maxLengthChars || 140,
     personalizationPrompt: doc.directCheckout?.personalization?.prompt || null,
     marketplaceLinks,
     digitalCompanionListing,

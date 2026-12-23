@@ -1,7 +1,8 @@
-# Milestone 1 Implementation Progress Log
+# Triya Designs E-Commerce Implementation Progress Log
 
-**Branch:** `feat/ecommerce-checkout-m1`  
+**Active Branch:** `feat/ecommerce-checkout-m5-prep` (Head: `1f5e834`)  
 **Spec:** `docs/ecommerce/tdd_stripe_firestore.md` (Draft v2.1)  
+**Legal Plan (Google Doc):** https://docs.google.com/document/d/1jqcUdac3rrF8LQThjwzwpnkCSzS0p-xZtW6y4KPCARs/edit  
 **Handoff Contract:** `docs/ecommerce/AGENT_HANDOFF_M1.md`
 
 ---
@@ -158,18 +159,59 @@
   - `npm test`: `52/52 passed` across 13 test files
   - `npm run build`: `0 errors` (`vite build` succeeded in 3.52s)
 
+### 2026-12-02 — Security Audit Fixes, Storefront UI Polish & Cloud Functions v2 Wiring
+- **Status:** `DONE` (Unit + Lint + Build + Functions CJS/ESM load verified; `test:rules` & `test:e2e` pending re-run)
+- **Commit SHA:** `1f5e834`
+- **Key Changes:**
+  - **Audit Critical/High Fixes:** Added `scripts/sync-functions-shared.mjs` + `functions/shared/` for deployable packaging; fixed `Timestamp` stripping in `stripeWebhook.js` & `adminIssueRefund.js`; added `pendingRefundCents` reservation + rollback on refund failure; fixed `charge.refunded` CRM spend decrement & Buyer Refund email; fixed `charge.dispute.created` undefined note & out-of-order `fulfillmentEvents`; normalized FCM token shapes; persisted `checkout_intents` before Stripe call + added `isAllowedCheckoutOrigin` allowlist; fixed split-shipment `SHIPPED -> SHIPPED` & `SEND_DELAY_NOTICE` guard; fixed DSAR coverage & GPC check before GA4 init.
+  - **Cloud Functions v2 & Hosting Wiring:** Installed `stripe` & `zod` in `functions/`; created `functions/ecommerce/resendClient.js`; wired all 11 Cloud Functions v2 entrypoints in `functions/index.js` alongside untouched `replicateQuoteToAdmin` using `defineSecret()`; added `/api/*` Hosting rewrites in `firebase.json`.
+  - **Storefront & Footer Polish:** Compact 4-col grid in `BrowseHome.jsx`, delicate sans-serif 2-line clamped titles, `"Prefer to DIY?"` moved into product modal, warm terracotta pills replacing yellow/amber, unified `$4.99 / $35+` shipping; cleaned `RetailFooter.jsx` (removed Lorem Ipsum, dead social links, fake form, unlaunched subbrands); wired real `/order/success` navigation and Preview Channel gating.
+  - **Demo Strategy Decision:** Deferred simulated demo; next demo for Trisha will be a **real Stripe Test Mode + Resend email** demo on a 14-day Firebase Hosting Preview Channel.
+- **Verification Results:**
+  - `npm test`: `63/63 passed` across 15 test files
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm run build`: `0 errors` (`1.25s`)
+  - `require('./functions/index.js')`: all 12 exports loaded cleanly
+
+### 2026-12-09 — Stakeholder Milestone: Stripe Access Granted & Trisha's Legal Feedback
+- **Status:** `RECORDED` (Unblocks Test Mode Demo Setup; Legal Decisions Tracked Below)
+- **Account & Infrastructure Updates:**
+  - **Stripe:** Trisha created/configured Stripe access and added the technical owner to the Stripe account. Next: pull `sk_test_...`, configure Firebase Secrets, deploy Cloud Functions, wire Test Mode webhook (`whsec_...`), and verify business/tax origin address is set to **Texas (TX)** (not Georgia).
+  - **Domain / DNS (`triyadesigns.com`):** Confirmed Trisha manages the domain registrar. Technical owner will create the free Resend account and coordinate with Trisha to add SPF/DKIM/DMARC DNS records so emails send from `orders@triyadesigns.com`.
+- **Trisha's Responses to Legal & Compliance Plan (`legal_considerations_and_plan.md`) & Guidance:**
+  1. **Texas Sales Tax Permit:** Trisha confirmed she **has an active Texas sales tax permit**. Action: enter TX permit in Stripe Tax and ensure Stripe business + Tax origin address is TX (origin-based intrastate sourcing).
+  2. **Shipping Model vs. Taxability:** Currently configured as equal-to-Etsy item pricing + **$4.99 flat US shipping / free ≥ $35**. In TX, shipping on taxable goods is taxable whether stated separately or baked into price, and Stripe Tax (`txcd_92010001`) handles shipping taxability automatically. Purely a pricing/merchandising choice; keeping `$4.99 / Free ≥ $35` unless Trisha requests otherwise.
+  3. **Essential Oils / Topical Products & Insurance:** Trisha confirmed she wants essentials positioned as cosmetics and **does not yet have product liability insurance**; asked whether *"pain relief"* or *"stress relief"* claims are allowed.
+     - **Guidance:** **"Pain relief" is NOT allowed** for cosmetics (triggers FDA unapproved-drug classification). **"Stress relief"** is a high-risk gray area and should be replaced with sensory/aromatherapy phrasing (*"calming lavender scent," "refreshing aroma," "soothing scent for unwinding"*).
+     - **Launch Decision:** Recommend **holding topical/essential oil SKUs out of Phase 1 direct checkout** (link to Etsy only) until product liability insurance is in place and all labels/copy are audited for FDA cosmetic compliance & MoCRA small-business exemption.
+  4. **Storefront Policies & Clickwrap Consent:** Confirmed already built in draft form (`/policies/terms`, `/policies/returns`, `/policies/privacy`, `/faq`) with a `"Draft for Owner Review"` banner, plus Stripe Checkout `consent_collection.terms_of_service = 'required'` recording timestamp & policy version in Firestore. Action: Trisha reviews & approves final copy before removing draft banners for live launch.
+  5. **International Visitors → Etsy Fallback:** Confirmed `externalListings[]` stays active alongside `directCheckout`. Action item added: include a friendly *"Direct checkout ships to US only — international shoppers can order via our Etsy shop"* note + link in the storefront/modal/FAQ.
+  6. **Transactional Emails — Opt-Out & Safe Sender Note:** Purely transactional emails (order/shipping/delay/refund) are exempt from CAN-SPAM unsubscribe links provided they contain **zero promotional/marketing content** (future newsletters will require explicit opt-in, unsubscribe link, and physical/PO Box mailing address). Action item added: add a 1-line *"Add `orders@triyadesigns.com` to your contacts/safe senders so shipping updates don't go to spam"* tip to the Order Confirmation email template, paired with SPF/DKIM/DMARC DNS verification.
+  7. **Stripe State Setup (GA vs. TX):** Trisha noted her Stripe may currently be set to **Georgia (GA)**. **Action required before Live Mode / Stripe Tax:** Update Stripe Business Details and Stripe Tax Origin Address to **Texas (TX)** so TX origin-based sales tax and 1099-K reporting match her TX registration.
+
+### 2026-12-21 — Legal Q&A Tab Published & Follow-Up Decisions Confirmed
+- **Status:** `RECORDED` (Waiting on Resent Stripe Developer Invite)
+- **Google Doc Update:** Created new tab **"Trisha Q&A (Dec 2026)"** (`tab=t.cv5pns16pk6n`) on the Legal, Tax & Compliance Google Doc (`1jqcUdac3rrF8LQThjwzwpnkCSzS0p-xZtW6y4KPCARs`) so Trisha can review all questions and answers directly.
+- **Stripe Invite & Address Update:** Initial Dec 9 Stripe team invite hit Stripe's 7-day expiry; Trisha is resending the Developer invite. Trisha confirmed she **updated her Stripe business address to Texas (TX)** (Tax Origin Address will appear once Stripe Tax is activated).
+- **Confirmed Decisions from Trisha's Follow-Ups:**
+  - **Shipping Model Confirmed:** Keeping **$4.99 flat US shipping + Free ≥ $35** to protect margins on ground-shipped items. Recommended **Pirate Ship** ($0/mo) post-launch for USPS Ground Advantage / UPS commercial rates matching Etsy Labels.
+  - **Out-of-State Nexus Clarified:** Confirmed *Wayfair* economic nexus rules (no back-taxes on orders before crossing a threshold; Stripe Tax alerts early under **Tax → Thresholds**; register & toggle state ON going forward if a non-TX state approaches threshold, checking CPA on whether Etsy marketplace orders count toward that state's threshold).
+
 ---
 
-## Open Questions & Decisions for Human Review
+## Open Questions & Action Items for Launch
 
 1. **Pre-Deploy Warning — `mail/` rule vs. live B2B `src/components/Contact.jsx:278`:**
-   - Per `AGENT_HANDOFF_M1.md` Task 3 & TDD §5.1, `firestore.rules` now sets `match /mail/{id} { allow read, write: if false; }` while keeping `match /quotes/{document} { allow create: if true; ... }` open until Milestone 5B.
-   - However, `src/components/Contact.jsx:278` currently still calls `addDoc(collection(db, 'mail'), ...)` from the browser during B2B quote submissions.
-   - **Action needed before running `firebase deploy --only firestore:rules`:** Either keep `mail/` `allow create: if true;` until Milestone 5B cutover (`submitB2BQuote`), or migrate B2B email queueing to a server trigger first so live B2B notifications are not interrupted.
-2. **Shipping Policy Alignment (Prototype vs. TDD v2.1):**
-   - `shared/utils/money.js` and `functions/ecommerce/createCheckoutSession.js` follow TDD v2.1 / Task 2 defaults (**$4.99** flat shipping, free at **≥ $35.00**).
-   - Existing prototype store (`src/utils/prototypeStore.js`) still uses **$5.99** / **$50.00**. Confirm whether to unify the prototype storefront copy to `$4.99 / $35.00` before Trisha's demo.
-3. **Draft Legal Policy Pages (`/policies/terms`, `/policies/returns`, `/policies/privacy`):**
-   - All 3 pages currently display a `"Draft for Owner Review"` banner; Trisha + CPA/legal advisor should review sales tax permit status, topical oils MoCRA/insurance decision, and final-sale copy before live Stripe mode.
-4. **Cloud Functions v2 Entrypoint Wiring (`functions/index.js`):**
-   - All 11 ecommerce handlers in `functions/ecommerce/` are pure, dependency-injected, and emulator-tested, while `functions/index.js` remains 100% untouched. When ready to deploy to staging/test mode, add thin Firebase Functions v2 `onRequest`/`onDocumentCreated`/`onSchedule` wrappers with `defineSecret()` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `CRM_HMAC_PEPPER`) and App Check.
+   - Do **NOT** deploy `firestore.rules` locking `mail/{id}` until Milestone 5B (`submitB2BQuote`) cutover; keep `mail/` and `quotes/` open for live B2B notifications.
+2. **Stripe State & Tax Configuration (Trisha / Owner):**
+   - Business address updated to **Austin, TX** (2026-12-21/22); Test Mode TX registration configured without permit ID for demo.
+   - **LIVE LAUNCH GATE:** Before switching to Live Mode, Trisha must enter her actual **11-digit Texas Sales Tax Permit / Taxpayer Number** under **Live Mode → Tax → Registrations → Texas** and confirm **Origin Address = Austin, TX**.
+3. **Essential Oils / Topical SKUs Gate (Trisha):**
+   - Keep topical/essential oil SKUs Etsy-only in Phase 1 until product liability insurance is acquired and product copy/labels are audited to remove drug claims (*"pain relief"*, *"stress relief"*).
+4. **Draft Legal Policy Review (Trisha):**
+   - Review `/policies/terms`, `/policies/returns`, and `/policies/privacy` on the Preview Channel demo and approve final wording to remove `"Draft for Owner Review"` banners.
+5. **Pre-Launch Small Polish Items (Engineering):**
+   - Add *"Add `orders@triyadesigns.com` to your safe senders"* note to `functions/ecommerce/emailTemplates.js` (Order Confirmation).
+   - Add *"US-only direct checkout — international visitors can order via our Etsy shop"* note + link in storefront/modal/FAQ.
+   - Coordinate with Trisha to add Resend SPF/DKIM/DMARC DNS records on `triyadesigns.com`.
+   - Complete remaining 4 medium audit items (`getOrderSummary` expiry/gift masking, `ogMetaRenderer` absolute `og:image`, `OTHER` carrier tracking URL, `migrate-sheet-to-firestore.mjs --write`).

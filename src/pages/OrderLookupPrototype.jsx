@@ -13,7 +13,6 @@ import {
   AlertCircle,
   MessageSquare,
 } from 'lucide-react';
-import PrototypeBar from '../components/prototype/PrototypeBar';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
 import SupportIssueModal from '../components/prototype/SupportIssueModal';
@@ -235,8 +234,7 @@ function OrderLookupPrototype() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#FDFBF9] text-[#2B201D]">
-      <PrototypeBar />
-      <RetailNavbar positionClass="relative z-40 bg-[#FDFBF9]/95 border-b border-[#E9DEC4]/50" />
+      <RetailNavbar positionClass="sticky top-0 z-40 bg-[#FDFBF9]/95 backdrop-blur-md border-b border-[#E9DEC4]/60" />
 
       <main className="flex-grow py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto space-y-8">

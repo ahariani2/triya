@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ShoppingBag,
   X,
@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
-import PrototypeBar from '../components/prototype/PrototypeBar';
 import SimulatedStripeCheckout from '../components/prototype/SimulatedStripeCheckout';
 import SupportIssueModal from '../components/prototype/SupportIssueModal';
 import {
@@ -84,7 +83,8 @@ function BrowseHome() {
   const [sortBy, setSortBy] = useState('popular');
 
   const [cart, setCart] = useState(() => getCart());
-  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isCartOpen, setIsCartOpen] = useState(() => searchParams.get('bag') === '1');
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
@@ -123,6 +123,14 @@ function BrowseHome() {
       window.removeEventListener('storage', syncCart);
     };
   }, []);
+
+  useEffect(() => {
+    if (searchParams.get('bag') === '1') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('bag');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const allTags = useMemo(() => {
     const list = ['All'];
@@ -193,6 +201,10 @@ function BrowseHome() {
   };
 
   const handleQuickAddToBag = (product) => {
+    if (product.personalizationRequired) {
+      openProductModal(product);
+      return;
+    }
     const defaultVariantId =
       product.variants && product.variants.length > 0 ? product.variants[0].id : null;
     addToCart({
@@ -214,8 +226,15 @@ function BrowseHome() {
     setIsCartOpen(true);
   };
 
+  const isMissingRequiredPersonalization = Boolean(
+    selectedProduct?.personalizationRequired && personalizationNote.trim().length === 0
+  );
+
   const handleModalAddToBag = () => {
     if (!selectedProduct || !selectedProduct.directCheckoutEnabled) return;
+    if (selectedProduct.personalizationRequired && personalizationNote.trim().length === 0) {
+      return;
+    }
     addToCart({
       sku: selectedProduct.sku,
       variantId: selectedVariantId,
@@ -265,8 +284,11 @@ function BrowseHome() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#FDFBF9] text-[#2B201D]">
-      <PrototypeBar />
-      <RetailNavbar positionClass="relative z-40 bg-[#FDFBF9]/95 border-b border-[#E9DEC4]/50" />
+      <RetailNavbar
+        positionClass="sticky top-0 z-40 bg-[#FDFBF9]/95 backdrop-blur-md border-b border-[#E9DEC4]/60"
+        bagCount={totals.itemCount}
+        onOpenBag={() => setIsCartOpen(true)}
+      />
 
       {/* Floating Shopping Bag Trigger */}
       <button
@@ -742,7 +764,7 @@ function BrowseHome() {
                         disabled={isCheckingOut}
                         className="w-full py-3.5 bg-[#B8725C] hover:bg-[#9A533E] disabled:opacity-60 text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow-lg transition-all"
                       >
-                        {isCheckingOut ? 'Redirecting to Stripe...' : 'Checkout with Stripe'}
+                        {isCheckingOut ? 'Redirecting to checkout...' : 'Checkout'}
                       </button>
 
                       <div className="text-center">
@@ -878,7 +900,16 @@ function BrowseHome() {
                           className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-[#3B2A22] font-semibold mb-1.5"
                         >
                           <Tag className="w-3.5 h-3.5 text-[#B8725C]" />
-                          <span>Personalization Note (Optional)</span>
+                          {selectedProduct.personalizationRequired ? (
+                            <span>
+                              Personalization (Required){' '}
+                              <span className="text-[#9A533E]" aria-hidden="true">
+                                *
+                              </span>
+                            </span>
+                          ) : (
+                            <span>Personalization Note (Optional)</span>
+                          )}
                         </label>
                         {selectedProduct.personalizationPrompt && (
                           <p className="text-[11px] text-[#2B201D]/65 mb-2 leading-relaxed">
@@ -888,12 +919,19 @@ function BrowseHome() {
                         <textarea
                           id="personalization-note"
                           rows={2}
-                          maxLength={140}
+                          maxLength={selectedProduct.personalizationMaxLength || 140}
+                          required={Boolean(selectedProduct.personalizationRequired)}
+                          aria-required={Boolean(selectedProduct.personalizationRequired)}
                           placeholder="Add engraving text, name, or gift message..."
                           value={personalizationNote}
                           onChange={(e) => setPersonalizationNote(e.target.value)}
                           className="w-full px-3.5 py-2.5 bg-[#FDFBF9] border border-[#E9DEC4] rounded-xl text-xs text-[#2B201D] focus:outline-none focus:border-[#B8725C]"
                         />
+                        {isMissingRequiredPersonalization && (
+                          <p className="text-[11px] text-[#9A533E] mt-1.5 font-medium">
+                            Please enter your custom text above
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -928,7 +966,8 @@ function BrowseHome() {
                           <button
                             type="button"
                             onClick={handleModalAddToBag}
-                            className="flex-1 py-3 px-6 bg-[#B8725C] hover:bg-[#9A533E] text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow transition-colors"
+                            disabled={isMissingRequiredPersonalization}
+                            className="flex-1 py-3 px-6 bg-[#B8725C] hover:bg-[#9A533E] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#B8725C] text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow transition-colors"
                           >
                             Add to Bag · {formatCents(modalUnitPriceCents * modalQty)}
                           </button>

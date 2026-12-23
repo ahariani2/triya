@@ -87,6 +87,7 @@ describe('SEED_CATALOG_PRODUCTS & catalogService', () => {
     expect(ringUi.inventoryType).toBe('low_stock');
     expect(ringUi.stockCount).toBe(3);
     expect(ringUi.variants[0].imageUrl).not.toBe(ringUi.variants[1].imageUrl);
+    expect(ringUi.personalizationRequired).toBe(false);
 
     const nameDoc = ProductDocSchema.parse(
       SEED_CATALOG_PRODUCTS.find((p) => p.sku === 'TR-CONF-NAME')
@@ -94,6 +95,16 @@ describe('SEED_CATALOG_PRODUCTS & catalogService', () => {
     const nameUi = adaptProductDocForStorefront(nameDoc);
     expect(nameUi.digitalCompanionListing?.format).toBe(ListingFormat.DIGITAL);
     expect(nameUi.allowPersonalization).toBe(true);
+    expect(nameUi.personalizationRequired).toBe(true);
+    expect(nameUi.personalizationMaxLength).toBe(140);
+
+    const ageDoc = ProductDocSchema.parse(
+      SEED_CATALOG_PRODUCTS.find((p) => p.sku === 'TR-CONF-AGE')
+    );
+    const ageUi = adaptProductDocForStorefront(ageDoc);
+    expect(ageUi.allowPersonalization).toBe(true);
+    expect(ageUi.personalizationRequired).toBe(true);
+    expect(ageUi.personalizationMaxLength).toBe(140);
   });
 
   it('falls back cleanly to validated local catalog when Firestore db is null', async () => {

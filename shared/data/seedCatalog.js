@@ -77,7 +77,7 @@ export const SEED_CATALOG_PRODUCTS = [
       personalization: {
         prompt: "Enter the custom name(s) and color preference (e.g. 'Maya' in Gold Glitter)",
         maxLengthChars: 140,
-        required: false,
+        required: true,
       },
     },
     externalListings: [
@@ -280,7 +280,7 @@ export const SEED_CATALOG_PRODUCTS = [
       personalization: {
         prompt: 'Enter the milestone age number (e.g. 30, 40, 50) & optional accent color',
         maxLengthChars: 140,
-        required: false,
+        required: true,
       },
     },
     externalListings: [

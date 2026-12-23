@@ -172,8 +172,7 @@ test.describe('Triya Designs E-Commerce Milestone 1 CUJs', () => {
   test('CUJ 6: Fulfillment view (/admin/orders) with Printable Packing Slip (normal vs gift mode)', async ({
     page,
   }) => {
-    await goToStorefront(page);
-    await page.getByRole('link', { name: /Fulfillment/i }).click();
+    await page.goto('/admin/orders');
 
     await expect(page.getByRole('button', { name: 'Packing Slip' })).toBeVisible();
     await page.getByRole('button', { name: 'Packing Slip' }).click();
