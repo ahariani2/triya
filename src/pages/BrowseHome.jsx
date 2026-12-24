@@ -13,6 +13,7 @@ import {
   Tag,
   Check,
   LifeBuoy,
+  Loader2,
 } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
@@ -767,7 +768,11 @@ function BrowseHome() {
                         disabled={isCheckingOut}
                         className="w-full py-3.5 bg-[#B8725C] hover:bg-[#9A533E] disabled:opacity-60 text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow-lg transition-all"
                       >
-                        {isCheckingOut ? 'Redirecting to checkout...' : 'Checkout'}
+                        {isCheckingOut ? (
+                          <Loader2 className="w-4 h-4 animate-spin mx-auto" aria-label="Loading checkout" />
+                        ) : (
+                          'Checkout'
+                        )}
                       </button>
 
                       <div className="text-center">

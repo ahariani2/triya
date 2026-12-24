@@ -185,7 +185,7 @@ function OrderSuccess({ fetchSummary = defaultFetchSummary, pollIntervalMs = POL
               <Clock className="w-10 h-10 text-[#B8725C] mx-auto animate-pulse" />
               <h1 className="text-2xl font-serif text-[#B8725C]">Confirming your order…</h1>
               <p className="text-xs text-[#2B201D]/75 max-w-md mx-auto leading-relaxed">
-                We&apos;re finalizing your payment receipt with Stripe. This usually takes just a few seconds.
+                We&apos;re finalizing your order receipt. This usually takes just a few seconds.
               </p>
             </div>
           )}

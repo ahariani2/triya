@@ -208,8 +208,10 @@
    - **LIVE LAUNCH GATE:** Before switching to Live Mode, Trisha must enter her actual **11-digit Texas Sales Tax Permit / Taxpayer Number** under **Live Mode → Tax → Registrations → Texas** and confirm **Origin Address = Austin, TX**.
 3. **Essential Oils / Topical SKUs Gate (Trisha):**
    - Keep topical/essential oil SKUs Etsy-only in Phase 1 until product liability insurance is acquired and product copy/labels are audited to remove drug claims (*"pain relief"*, *"stress relief"*).
-4. **Draft Legal Policy Review (Trisha):**
-   - Review `/policies/terms`, `/policies/returns`, and `/policies/privacy` on the Preview Channel demo and approve final wording to remove `"Draft for Owner Review"` banners.
+4. **Draft Legal Policy Review & Stripe Public URLs (Trisha / Owner — LIVE LAUNCH GATE):**
+   - Review the **"Draft Storefront Policies (Review)"** tab in the Legal Google Doc (Terms of Service, Shipping & Return Policy, Privacy Policy) and approve final wording (return window, return shipping responsibility, legal entity name).
+   - Replace draft copy in `src/pages/LegalPolicies.jsx` and remove the `"Draft for Owner Review"` banner.
+   - **LIVE LAUNCH GATE:** Update Stripe Dashboard **Settings → Business settings → Public details** to point **Terms of service URL** to `https://triyadesigns.com/policies/terms`, **Privacy policy URL** to `https://triyadesigns.com/policies/privacy`, and **Customer support URL** to `https://triyadesigns.com/faq` (replacing any temporary Preview Channel URLs).
 5. **Pre-Launch Small Polish Items (Engineering):**
    - Add *"Add `orders@triyadesigns.com` to your safe senders"* note to `functions/ecommerce/emailTemplates.js` (Order Confirmation).
    - Add *"US-only direct checkout — international visitors can order via our Etsy shop"* note + link in storefront/modal/FAQ.
