@@ -17,8 +17,10 @@ import {
   Printer,
   Gift,
   X,
+  Building2,
 } from 'lucide-react';
 import PrototypeBar from '../components/prototype/PrototypeBar';
+import B2BQuoteToPayTab from '../components/prototype/B2BQuoteToPayTab';
 import { formatCents } from '../data/prototypeCatalog';
 import {
   getOrders,
@@ -117,6 +119,7 @@ function buildItemSummary(items) {
 }
 
 function AdminOrdersPrototype() {
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('orders');
   const [orders, setOrders] = useState(() => getOrders());
   const [activeFilter, setActiveFilter] = useState('to_pack');
   const [selectedOrderId, setSelectedOrderId] = useState(() => {
@@ -423,6 +426,52 @@ function AdminOrdersPrototype() {
           </div>
         </header>
 
+        {/* Primary Admin Workspace Tabs */}
+        <nav
+          aria-label="Admin workspace sections"
+          className="inline-flex items-center gap-1.5 p-1 rounded-full bg-[#F5EFE6] border border-[#E9DEC4]"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab('orders')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+              activeWorkspaceTab === 'orders'
+                ? 'bg-white text-[#2B201D] shadow-2xs'
+                : 'text-[#3B2A22]/75 hover:text-[#2B201D]'
+            }`}
+          >
+            <Package className="w-3.5 h-3.5 text-[#B8725C]" />
+            <span>Order Fulfillment</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#FBEAE5] text-[#8F3D29]">
+              {metrics.toPack}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab('b2b_quote_to_pay')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+              activeWorkspaceTab === 'b2b_quote_to_pay'
+                ? 'bg-white text-[#2B201D] shadow-2xs'
+                : 'text-[#3B2A22]/75 hover:text-[#2B201D]'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5 text-[#1B4332]" />
+            <span>B2B Quote-to-Pay</span>
+          </button>
+        </nav>
+
+        {activeWorkspaceTab === 'b2b_quote_to_pay' ? (
+          <B2BQuoteToPayTab
+            onShowToast={showToast}
+            onOrderConverted={(newOrderId) => {
+              setActiveWorkspaceTab('orders');
+              setActiveFilter('to_pack');
+              setSelectedOrderId(newOrderId);
+              resetDetailUiState();
+            }}
+          />
+        ) : (
+          <>
         {/* Streamlined Clickable Queue Shortcuts */}
         <section className="grid grid-cols-3 gap-3">
           <button
@@ -1303,6 +1352,8 @@ function AdminOrdersPrototype() {
               </div>
             </div>
           </div>
+        )}
+          </>
         )}
       </main>
     </div>

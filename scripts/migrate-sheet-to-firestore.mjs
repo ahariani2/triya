@@ -193,21 +193,100 @@ export function runMigrationDryRun(csvText) {
   };
 }
 
+/**
+ * Convert ISO/Date timestamp fields on a validated ProductDoc into Firestore `Timestamp` instances.
+ */
+export function toFirestoreProductDoc(product, TimestampClass) {
+  const toTs = (value) => {
+    if (value && typeof value.toDate === 'function') return value;
+    const date = value instanceof Date ? value : new Date(value);
+    if (TimestampClass && typeof TimestampClass.fromDate === 'function') {
+      return TimestampClass.fromDate(date);
+    }
+    return date;
+  };
+
+  return {
+    ...product,
+    createdAt: toTs(product.createdAt),
+    updatedAt: toTs(product.updatedAt),
+  };
+}
+
+/**
+ * Opt-in Firestore write mode: validates all CSV rows first, aborts without writing if any row
+ * is invalid, and writes each valid `products/{sku}` doc with Firestore `Timestamp` fields.
+ */
+export async function runMigrationWrite(csvText, { db, Timestamp }) {
+  if (!db) {
+    throw new Error('Firestore db instance is required for --write mode');
+  }
+  const report = runMigrationDryRun(csvText);
+  if (report.invalid.length > 0) {
+    return {
+      ...report,
+      writtenCount: 0,
+      aborted: true,
+    };
+  }
+
+  let writtenCount = 0;
+  for (const entry of report.valid) {
+    const firestoreDoc = toFirestoreProductDoc(entry.product, Timestamp);
+    await db.collection('products').doc(entry.product.sku).set(firestoreDoc, { merge: true });
+    writtenCount += 1;
+  }
+
+  return {
+    ...report,
+    writtenCount,
+    aborted: false,
+  };
+}
+
 // CLI entrypoint
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const csvIdx = args.indexOf('--csv');
   const csvPath = csvIdx >= 0 ? args[csvIdx + 1] : null;
+  const isWriteMode = args.includes('--write') && !args.includes('--dry-run');
+
   if (!csvPath) {
-    console.error('Usage: node scripts/migrate-sheet-to-firestore.mjs --csv <path> [--dry-run]');
+    console.error(
+      'Usage: node scripts/migrate-sheet-to-firestore.mjs --csv <path> [--dry-run | --write]'
+    );
     process.exit(1);
   }
+
   const csvText = readFileSync(csvPath, 'utf8');
-  const report = runMigrationDryRun(csvText);
-  console.log(
-    `[migrate-sheet] Dry-run summary: ${report.valid.length}/${report.totalRows} valid, ${report.invalid.length} invalid, ${report.warnings.length} warnings.`
-  );
-  if (report.invalid.length > 0) {
-    process.exitCode = 1;
+
+  if (!isWriteMode) {
+    const report = runMigrationDryRun(csvText);
+    console.log(
+      `[migrate-sheet] Dry-run summary: ${report.valid.length}/${report.totalRows} valid, ${report.invalid.length} invalid, ${report.warnings.length} warnings.`
+    );
+    if (report.invalid.length > 0) {
+      process.exitCode = 1;
+    }
+  } else {
+    const { initializeApp, getApps } = await import('firebase-admin/app');
+    const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+    if (getApps().length === 0) {
+      initializeApp({
+        projectId: process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID || 'triya-designs',
+      });
+    }
+    const db = getFirestore();
+    const result = await runMigrationWrite(csvText, { db, Timestamp });
+    if (result.aborted) {
+      console.error(
+        `[migrate-sheet] Aborted --write: ${result.invalid.length} invalid row(s) found. Zero documents written.`
+      );
+      process.exitCode = 1;
+    } else {
+      console.log(
+        `[migrate-sheet] Write complete: ${result.writtenCount}/${result.totalRows} products written (${result.warnings.length} warnings).`
+      );
+    }
   }
 }

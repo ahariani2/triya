@@ -317,6 +317,19 @@ function BrowseHome() {
           <p className="text-xs sm:text-sm text-[#2B201D]/80 font-light max-w-xl mx-auto mt-2.5 leading-relaxed">
             Custom hand-lettered confetti, minimalist home decals, and handcrafted Rakhis made in small batches. Free US shipping on orders $35+.
           </p>
+          <p className="text-[11px] sm:text-xs text-[#3B2A22]/75 max-w-xl mx-auto mt-2">
+            Direct checkout currently ships to the US only — international shoppers can order via{' '}
+            <a
+              href="https://triyadesigns.etsy.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#9A533E] hover:text-[#B8725C] font-medium underline underline-offset-2 inline-flex items-center gap-0.5"
+            >
+              <span>our Etsy shop</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            .
+          </p>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs">
             <Link
               to="/order/lookup"
@@ -999,6 +1012,24 @@ function BrowseHome() {
                             </div>
                           </div>
                         )}
+
+                        <p className="text-[11px] text-[#3B2A22]/75 bg-[#FDFBF9] border border-[#E9DEC4] rounded-xl px-3 py-2 leading-relaxed">
+                          Direct checkout currently ships to the US only — international shoppers can
+                          order via{' '}
+                          <a
+                            href={
+                              selectedProduct.marketplaceLinks?.etsy ||
+                              'https://triyadesigns.etsy.com'
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#9A533E] hover:text-[#B8725C] font-medium underline underline-offset-2 inline-flex items-center gap-0.5"
+                          >
+                            <span>our Etsy shop</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                          .
+                        </p>
                       </>
                     ) : (
                       <div className="flex flex-wrap gap-3">

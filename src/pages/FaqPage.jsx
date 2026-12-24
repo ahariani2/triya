@@ -3,10 +3,13 @@ import { HelpCircle, ArrowLeft, ExternalLink } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
 
+const ETSY_SHOP_URL = 'https://triyadesigns.etsy.com';
+
 const FAQ_ITEMS = [
   {
     q: 'Where do you ship direct website orders?',
-    a: 'Direct checkout on triyadesigns.com ships within the United States (all 50 states). International shoppers can purchase our full collection through our Etsy and Amazon storefronts.',
+    a: 'Direct checkout currently ships to the US only — international shoppers can order via our Etsy shop (all 50 US states are eligible for direct checkout on triyadesigns.com).',
+    etsyLink: true,
   },
   {
     q: 'How much is US shipping?',
@@ -64,6 +67,17 @@ function FaqPage() {
               >
                 <h2 className="font-serif text-lg text-[#B8725C]">{item.q}</h2>
                 <p className="text-xs sm:text-sm text-[#2B201D]/80 leading-relaxed">{item.a}</p>
+                {item.etsyLink && (
+                  <a
+                    href={ETSY_SHOP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A533E] hover:text-[#B8725C] underline underline-offset-2 pt-1"
+                  >
+                    <span>Visit our Etsy shop</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
             ))}
           </div>

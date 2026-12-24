@@ -146,7 +146,7 @@ export async function handleAdminUpdateFulfillment({
         shipmentId,
         carrier: req.carrier,
         trackingNumber: req.trackingNumber.trim(),
-        trackingUrl: trackingUrl || 'https://triyadesigns.com/order/lookup',
+        trackingUrl: trackingUrl ?? null,
         ...(req.itemSkus ? { itemSkus: req.itemSkus } : {}),
         shippedAt: nowDate,
       };

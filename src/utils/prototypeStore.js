@@ -419,6 +419,111 @@ export function createSimulatedOrder({ customerName, customerEmail, shippingAddr
   return newOrder;
 }
 
+export function createSimulatedB2BOrder({
+  quoteId,
+  companyName,
+  customerName,
+  customerEmail,
+  shippingAddress,
+  lineItems,
+  subtotalCents,
+  shippingCents,
+  taxCents,
+  amountDueCents,
+  balanceRemainingCents = 0,
+  paymentSchedule = 'FULL',
+  allowAchBankTransfer = true,
+  taxExempt = false,
+  taxExemptCertificateId = '',
+  paymentLinkUrl = '',
+}) {
+  if (!Array.isArray(lineItems) || lineItems.length === 0) {
+    throw new Error('Cannot create a B2B order without line items.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const orderId = generateOrderId();
+  const displayCustomer = companyName
+    ? `${customerName} (${companyName})`
+    : customerName || 'B2B Client';
+
+  const items = lineItems.map((item, idx) => {
+    const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const unitPriceCents = Math.max(0, Math.round(Number(item.unitAmountCents) || 0));
+    return {
+      lineKey: `B2B-${quoteId || 'CUSTOM'}::item-${idx + 1}::`,
+      sku: `B2B-${quoteId || 'CUSTOM'}`,
+      productId: `b2b_${quoteId || 'custom'}_${idx + 1}`,
+      title: item.description,
+      imageUrl: '',
+      variantId: 'custom-b2b',
+      variantLabel: paymentSchedule === 'DEPOSIT_50' ? 'B2B Custom (50% Deposit Paid)' : 'B2B Custom Order',
+      personalizationNote:
+        balanceRemainingCents > 0
+          ? `Quote ${quoteId} · 50% deposit paid; remaining balance $${(balanceRemainingCents / 100).toFixed(2)}`
+          : `Quote ${quoteId} · Paid in full`,
+      quantity: qty,
+      unitPriceCents,
+      lineTotalCents: qty * unitPriceCents,
+      leadTimeText: 'Custom B2B production',
+    };
+  });
+
+  const paymentMethodSummary = allowAchBankTransfer
+    ? 'ACH Direct Debit •••• 6789 (0.8%, $5 cap)'
+    : 'Corporate Visa •••• 4242';
+
+  const noteParts = [
+    `B2B Quote ${quoteId}`,
+    paymentSchedule === 'DEPOSIT_50' ? '50% Deposit Collected' : '100% Paid Upfront',
+    taxExempt
+      ? `Tax-Exempt${taxExemptCertificateId ? ` (${taxExemptCertificateId})` : ''}`
+      : 'Stripe Tax Applied',
+    paymentLinkUrl ? `Link: ${paymentLinkUrl}` : null,
+  ].filter(Boolean);
+
+  const newOrder = {
+    orderId,
+    stripeSessionId: `plink_demo_${orderId}`,
+    createdAt: nowIso,
+    status: 'paid',
+    paymentStatus: 'paid',
+    fulfillmentStatus: 'unfulfilled',
+    isB2B: true,
+    quoteId,
+    paymentMethodSummary,
+    customerName: displayCustomer,
+    customerEmail: (customerEmail || 'b2b@example.com').trim(),
+    shippingAddress: {
+      line1: (shippingAddress?.line1 || '100 Commerce Blvd').trim(),
+      line2: (shippingAddress?.line2 || '').trim(),
+      city: (shippingAddress?.city || 'Austin').trim(),
+      state: (shippingAddress?.state || 'TX').trim().toUpperCase(),
+      postalCode: (shippingAddress?.postalCode || '78701').trim(),
+      country: shippingAddress?.country || 'US',
+    },
+    items,
+    subtotalCents,
+    shippingCents,
+    taxCents,
+    grandTotalCents: amountDueCents,
+    trackingInfo: null,
+    fulfillmentEvents: [
+      {
+        id: `evt_${Date.now()}`,
+        type: 'payment_confirmed',
+        label: 'B2B Stripe Payment Link paid',
+        note: noteParts.join(' · '),
+        timestamp: nowIso,
+      },
+    ],
+  };
+
+  const existingOrders = getOrders();
+  saveOrders([newOrder, ...existingOrders]);
+  return newOrder;
+}
+
 export function updateOrderStatus(orderId, action, payload = {}) {
   const orders = getOrders();
   const nowIso = new Date().toISOString();
