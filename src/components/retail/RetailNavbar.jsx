@@ -189,7 +189,7 @@ function RetailNavbar({
                   ? `View shopping bag (${resolvedBagCount} items)`
                   : 'View shopping bag'
               }
-              className="relative inline-flex items-center justify-center p-2.5 rounded-full text-[#2B201D] hover:text-[#B8725C] hover:bg-[#F4ECE1]/70 border border-[#E9DEC4] bg-white/80 transition-colors duration-200 shrink-0"
+              className="relative inline-flex items-center justify-center p-2.5 rounded-full text-[#B8725C] hover:bg-[#B8725C] hover:text-white border border-[#B8725C]/60 bg-white/80 transition-colors duration-200 shrink-0"
             >
               <ShoppingBag className="w-5 h-5" />
               {resolvedBagCount > 0 && (

@@ -267,7 +267,7 @@ function BrowseHome() {
       }
       window.location.assign(session.checkoutUrl);
     } catch (err) {
-      setCheckoutError(err?.message || 'Unable to start Stripe Checkout. Please try again.');
+      setCheckoutError(err?.message || 'Unable to start checkout right now. Please try again.');
       setIsCheckingOut(false);
     }
   };
@@ -753,7 +753,10 @@ function BrowseHome() {
                       </div>
 
                       {checkoutError && (
-                        <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                        <div
+                          role="alert"
+                          className="p-3 rounded-xl bg-[#FDF2EE] border border-[#E2B9AA] text-[#8F3D29] text-xs leading-relaxed break-words"
+                        >
                           {checkoutError}
                         </div>
                       )}
