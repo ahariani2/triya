@@ -6,6 +6,7 @@ import {
   FulfillmentEventTypeSchema,
   FulfillmentStatusSchema,
   PaymentStatusSchema,
+  ShippingCarrier,
   ShippingCarrierSchema,
   SupportTicketStatusSchema,
 } from './enums.js';
@@ -83,12 +84,17 @@ export const ShipmentSchema = z
     trackingUrl: z
       .string()
       .url()
-      .refine((u) => u.startsWith('https://'), 'trackingUrl must use https://'),
+      .refine((u) => u.startsWith('https://'), 'trackingUrl must use https://')
+      .nullable(),
     itemSkus: z.array(z.string().trim().min(2).max(64)).min(1).optional(),
     shippedAt: FirestoreTimestampSchema,
     deliveredAt: FirestoreTimestampSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((s) => s.carrier === ShippingCarrier.OTHER || s.trackingUrl !== null, {
+    message: 'trackingUrl is required for standard carriers',
+    path: ['trackingUrl'],
+  });
 
 export const FulfillmentEventSchema = z
   .object({

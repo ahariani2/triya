@@ -197,6 +197,20 @@
   - **Shipping Model Confirmed:** Keeping **$4.99 flat US shipping + Free ≥ $35** to protect margins on ground-shipped items. Recommended **Pirate Ship** ($0/mo) post-launch for USPS Ground Advantage / UPS commercial rates matching Etsy Labels.
   - **Out-of-State Nexus Clarified:** Confirmed *Wayfair* economic nexus rules (no back-taxes on orders before crossing a threshold; Stripe Tax alerts early under **Tax → Thresholds**; register & toggle state ON going forward if a non-TX state approaches threshold, checking CPA on whether Etsy marketplace orders count toward that state's threshold).
 
+### 2026-12-23 — B2B Quote-to-Pay Payment Link, Legal/Demo Polish & 4 Medium Audit Fixes (Branch `feat/b2b-payment-link-and-polish`)
+- **Status:** `DONE` (Unit + Firestore Emulator + Lint + Build Verified; `functions/index.js`, `firestore.rules`, and live B2B `quotes/`/`mail/` untouched)
+- **Report:** `docs/ecommerce/REPORT_B2B_PAYMENT_LINK_AND_POLISH.md`
+- **Commit SHA:** `03dd5bd` (`feat(ecommerce): add B2B quote-to-pay link handler & tab, legal/demo polish, and 4 medium audit fixes`)
+- **Key Changes:**
+  - **B2B Quote-to-Pay:** Added pure, Zod-validated, `adminAuth`-gated `functions/ecommerce/createB2BPaymentLink.js` (50% deposit vs. 100% upfront, Card + ACH 0.8%/\$5 cap toggle, B2B Tax-Exempt toggle, `b2b_payment_links/` persistence) with unit + emulator tests, plus an interactive **B2B Quote-to-Pay** tab in `src/pages/AdminOrdersPrototype.jsx` (`B2BQuoteToPayTab.jsx`) that simulates paid conversion into the `To Pack` queue.
+  - **Legal/Demo Polish:** Added US-only direct checkout + Etsy link notice to `BrowseHome.jsx` (header + product modal) and `FaqPage.jsx`; added `orders@triyadesigns.com` safe-sender tip to Order Confirmation in `functions/ecommerce/emailTemplates.js`.
+  - **4 Medium Audit Fixes:** `getOrderSummary.js` (fail-closed missing `receiptAccessExpiresAt` + gift city/state masking), `ogMetaRenderer.js` (root-relative `og:image` → absolute URL), `OTHER` carrier nullable `trackingUrl` reconciled between `shared/utils/sanitize.js` & `shared/schemas/order.js` (+ `npm run sync:shared`), and `scripts/migrate-sheet-to-firestore.mjs` opt-in `--write` mode with Firestore `Timestamp` conversion.
+- **Verification Results:**
+  - `npm test`: `74/74 passed` across 17 test files
+  - `npm run test:rules`: `26/26 passed` across 6 Firestore Emulator test files
+  - `npm run lint`: 0 errors (5 pre-existing warnings)
+  - `npm run build`: 0 errors (`2.49s`)
+
 ---
 
 ## Open Questions & Action Items for Launch
@@ -213,7 +227,7 @@
    - Replace draft copy in `src/pages/LegalPolicies.jsx` and remove the `"Draft for Owner Review"` banner.
    - **LIVE LAUNCH GATE:** Update Stripe Dashboard **Settings → Business settings → Public details** to point **Terms of service URL** to `https://triyadesigns.com/policies/terms`, **Privacy policy URL** to `https://triyadesigns.com/policies/privacy`, and **Customer support URL** to `https://triyadesigns.com/faq` (replacing any temporary Preview Channel URLs).
 5. **Pre-Launch Small Polish Items (Engineering):**
-   - Add *"Add `orders@triyadesigns.com` to your safe senders"* note to `functions/ecommerce/emailTemplates.js` (Order Confirmation).
-   - Add *"US-only direct checkout — international visitors can order via our Etsy shop"* note + link in storefront/modal/FAQ.
+   - ~~Add *"Add `orders@triyadesigns.com` to your safe senders"* note to `functions/ecommerce/emailTemplates.js` (Order Confirmation).~~ *(Done in `feat/b2b-payment-link-and-polish`)*
+   - ~~Add *"US-only direct checkout — international visitors can order via our Etsy shop"* note + link in storefront/modal/FAQ.~~ *(Done in `feat/b2b-payment-link-and-polish`)*
+   - ~~Complete remaining 4 medium audit items (`getOrderSummary` expiry/gift masking, `ogMetaRenderer` absolute `og:image`, `OTHER` carrier tracking URL, `migrate-sheet-to-firestore.mjs --write`).~~ *(Done in `feat/b2b-payment-link-and-polish`)*
    - Coordinate with Trisha to add Resend SPF/DKIM/DMARC DNS records on `triyadesigns.com`.
-   - Complete remaining 4 medium audit items (`getOrderSummary` expiry/gift masking, `ogMetaRenderer` absolute `og:image`, `OTHER` carrier tracking URL, `migrate-sheet-to-firestore.mjs --write`).

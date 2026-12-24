@@ -203,8 +203,11 @@ function OrderSuccess({ fetchSummary = defaultFetchSummary, pollIntervalMs = POL
                   Thank you, {state.receipt.customerFirstName}!
                 </h1>
                 <p className="text-xs font-mono text-[#2B201D]/75">
-                  Order #{state.receipt.orderNumber} · Shipping to {state.receipt.shippingCity},{' '}
-                  {state.receipt.shippingState}
+                  Order #{state.receipt.orderNumber} ·{' '}
+                  {state.receipt.isGift ||
+                  (!state.receipt.shippingCity && !state.receipt.shippingState)
+                    ? 'Shipping to Gift recipient (hidden for privacy)'
+                    : `Shipping to ${state.receipt.shippingCity}, ${state.receipt.shippingState}`}
                 </p>
               </div>
 

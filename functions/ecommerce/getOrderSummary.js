@@ -32,9 +32,11 @@ export async function handleGetOrderSummary({ sessionId, db, nowMs = Date.now() 
     const order = orderSnap.docs[0].data();
     const expiresMs = toEpochMs(order.receiptAccessExpiresAt);
 
-    if (expiresMs > 0 && nowMs > expiresMs) {
+    // Fail closed if receiptAccessExpiresAt is missing, invalid, or elapsed
+    if (!Number.isFinite(expiresMs) || expiresMs <= 0 || nowMs > expiresMs) {
       return {
         statusCode: 410,
+        headers: { 'Referrer-Policy': 'no-referrer' },
         body: {
           status: 'expired',
           error: 'This receipt link has expired after 24 hours. Please use Order Lookup.',
@@ -44,6 +46,7 @@ export async function handleGetOrderSummary({ sessionId, db, nowMs = Date.now() 
     }
 
     const firstName = String(order.customerName || '').trim().split(/\s+/)[0] || 'Customer';
+    const isGift = Boolean(order.gift?.isGift === true || (order.gift && order.gift.isGift !== false));
 
     return {
       statusCode: 200,
@@ -54,9 +57,9 @@ export async function handleGetOrderSummary({ sessionId, db, nowMs = Date.now() 
         paymentStatus: order.paymentStatus,
         fulfillmentStatus: order.fulfillmentStatus,
         customerFirstName: firstName,
-        shippingCity: order.shippingAddress?.city || '',
-        shippingState: order.shippingAddress?.state || '',
-        isGift: Boolean(order.gift),
+        shippingCity: isGift ? null : order.shippingAddress?.city || '',
+        shippingState: isGift ? null : order.shippingAddress?.state || '',
+        isGift,
         currency: order.currency,
         subtotalCents: order.subtotalCents,
         shippingCents: order.shippingCents,

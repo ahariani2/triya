@@ -37,12 +37,18 @@ export async function renderProductOgHtml({
     ? `${product.title} — ${formatCurrencyCents(minPriceCents)} | Triya Designs`
     : `${product.title} | Triya Designs`;
 
+  const normalizedOrigin = String(origin || 'https://triyadesigns.com').replace(/\/+$/, '');
+  const rawImageUrl = primaryMedia?.url || '';
+  const absoluteImageUrl = rawImageUrl.startsWith('/')
+    ? `${normalizedOrigin}${rawImageUrl}`
+    : rawImageUrl;
+
   const ogTags = [
     `<meta property="og:type" content="product" />`,
     `<meta property="og:title" content="${escapeHtml(titleText)}" />`,
     `<meta property="og:description" content="${escapeHtml(product.subtitle)}" />`,
-    `<meta property="og:image" content="${escapeHtml(primaryMedia.url)}" />`,
-    `<meta property="og:url" content="${escapeHtml(`${origin}/product/${encodeURIComponent(product.sku)}`)}" />`,
+    `<meta property="og:image" content="${escapeHtml(absoluteImageUrl)}" />`,
+    `<meta property="og:url" content="${escapeHtml(`${normalizedOrigin}/product/${encodeURIComponent(product.sku)}`)}" />`,
     ...(minPriceCents
       ? [
           `<meta property="product:price:amount" content="${(minPriceCents / 100).toFixed(2)}" />`,

@@ -60,6 +60,7 @@ export function buildBuyerOrderConfirmationEmail(order) {
         Tax: ${escapeHtml(formatCurrencyCents(order.taxCents))}<br/>
         <strong>Total Paid: ${escapeHtml(formatCurrencyCents(order.grandTotalCents))}</strong>
       </p>
+      <p style="font-size:12px;color:#5C4A42;background:#F5EFE6;padding:8px 12px;border-radius:6px;margin-top:12px;">Tip: Add <strong>orders@triyadesigns.com</strong> to your contacts/safe senders so shipping &amp; tracking updates don&apos;t land in spam.</p>
       <p style="font-size:12px;color:#666;">Questions? Reply to this email or contact ${REPLY_TO_ADDRESS}.</p>
     </div>`,
   };

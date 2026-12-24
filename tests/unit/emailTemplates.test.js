@@ -39,6 +39,8 @@ describe('functions/ecommerce/emailTemplates (TDD §7)', () => {
     expect(confirm.html).not.toContain('<script>');
     expect(confirm.html).toContain('&lt;script&gt;');
     expect(confirm.html).toContain('Gift Order:');
+    expect(confirm.html).toContain('orders@triyadesigns.com');
+    expect(confirm.html).toContain('safe senders');
 
     const admin = buildAdminNewOrderAlertEmail(SAMPLE_ORDER);
     expect(admin.headers['Idempotency-Key']).toBe('admin_new_order_ord_12345');
