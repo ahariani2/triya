@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -14,6 +14,8 @@ import {
   Check,
   LifeBuoy,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
@@ -75,6 +77,16 @@ function getInventoryPill(product) {
   }
 }
 
+function getMarketplacePriceLabel(product, { context = 'card' } = {}) {
+  if (typeof product?.displayPriceCents === 'number' && product.displayPriceCents > 0) {
+    return formatCents(product.displayPriceCents);
+  }
+  if (context === 'modal') {
+    return 'See price on Etsy';
+  }
+  return product?.isDigitalOnly ? 'Digital on Etsy' : 'See price on Etsy';
+}
+
 function BrowseHome() {
   const [catalogProducts, setCatalogProducts] = useState(() =>
     getFallbackCatalogProducts().map(adaptProductDocForStorefront)
@@ -100,6 +112,8 @@ function BrowseHome() {
   // Product detail modal state
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const touchStartXRef = useRef(null);
   const [personalizationNote, setPersonalizationNote] = useState('');
   const [modalQty, setModalQty] = useState(1);
 
@@ -187,10 +201,26 @@ function BrowseHome() {
   };
 
   const openProductModal = (product) => {
+    const firstVariant =
+      product.variants && product.variants.length > 0 ? product.variants[0] : null;
+    const productImages =
+      Array.isArray(product.images) && product.images.length > 0
+        ? product.images
+        : product.imageUrl
+          ? [{ id: 'primary', url: product.imageUrl, alt: product.title, isPrimary: true }]
+          : [];
+    let initialIndex = 0;
+    if (firstVariant?.mediaId) {
+      const idx = productImages.findIndex((img) => img.id === firstVariant.mediaId);
+      if (idx >= 0) initialIndex = idx;
+    } else {
+      const primaryIdx = productImages.findIndex((img) => img.isPrimary);
+      if (primaryIdx >= 0) initialIndex = primaryIdx;
+    }
+
     setSelectedProduct(product);
-    setSelectedVariantId(
-      product.variants && product.variants.length > 0 ? product.variants[0].id : null
-    );
+    setSelectedVariantId(firstVariant ? firstVariant.id : null);
+    setActiveImageIndex(initialIndex);
     setPersonalizationNote('');
     setModalQty(1);
     trackEvent('view_item', {
@@ -273,12 +303,79 @@ function BrowseHome() {
     }
   };
 
+  const modalImages = useMemo(() => {
+    if (!selectedProduct) return [];
+    if (Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0) {
+      return selectedProduct.images;
+    }
+    return selectedProduct.imageUrl
+      ? [{ id: 'primary', url: selectedProduct.imageUrl, alt: selectedProduct.title, isPrimary: true }]
+      : [];
+  }, [selectedProduct]);
+
+  const handleSelectVariant = (variant) => {
+    setSelectedVariantId(variant.id);
+    if (modalImages.length > 0) {
+      let targetIdx = -1;
+      if (variant.mediaId) {
+        targetIdx = modalImages.findIndex((img) => img.id === variant.mediaId);
+      }
+      if (targetIdx < 0 && variant.imageUrl) {
+        targetIdx = modalImages.findIndex((img) => img.url === variant.imageUrl);
+      }
+      if (targetIdx >= 0) {
+        setActiveImageIndex(targetIdx);
+      }
+    }
+  };
+
+  const handlePrevImage = () => {
+    if (modalImages.length <= 1) return;
+    setActiveImageIndex((prev) => (prev - 1 + modalImages.length) % modalImages.length);
+  };
+
+  const handleNextImage = () => {
+    if (modalImages.length <= 1) return;
+    setActiveImageIndex((prev) => (prev + 1) % modalImages.length);
+  };
+
+  const handleGalleryTouchStart = (e) => {
+    const x = e.touches?.[0]?.clientX ?? e.changedTouches?.[0]?.clientX ?? null;
+    touchStartXRef.current = x;
+  };
+
+  const handleGalleryTouchEnd = (e) => {
+    if (touchStartXRef.current === null || modalImages.length <= 1) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? null;
+    if (endX === null) {
+      touchStartXRef.current = null;
+      return;
+    }
+    const deltaX = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(deltaX) >= 40) {
+      if (deltaX < 0) {
+        handleNextImage();
+      } else {
+        handlePrevImage();
+      }
+    }
+  };
+
   const selectedModalVariant = selectedProduct
     ? getProductVariant(selectedProduct, selectedVariantId)
     : null;
-  const activeModalImageUrl = selectedProduct
-    ? (selectedModalVariant && selectedModalVariant.imageUrl) || selectedProduct.imageUrl
-    : '';
+  const activeModalImage =
+    modalImages[activeImageIndex] ||
+    modalImages[0] ||
+    (selectedProduct
+      ? {
+          id: 'fallback',
+          url: (selectedModalVariant && selectedModalVariant.imageUrl) || selectedProduct.imageUrl,
+          alt: selectedProduct.title,
+        }
+      : null);
+  const activeModalImageUrl = activeModalImage?.url || '';
   const modalUnitPriceCents = selectedProduct
     ? getProductUnitPriceCents(selectedProduct, selectedVariantId)
     : 0;
@@ -420,7 +517,10 @@ function BrowseHome() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div
+              data-testid="product-grid"
+              className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
+            >
               {filteredProducts.map((product) => {
                 const pill = getInventoryPill(product);
                 const hasOptions =
@@ -441,42 +541,50 @@ function BrowseHome() {
                     className="group bg-white border border-[#E9DEC4] hover:shadow-xl hover:border-[#B8725C]/35 rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col justify-between"
                   >
                     <div>
-                      <div className="aspect-[4/3] max-h-48 w-full overflow-hidden bg-[#FDFBF9] relative">
+                      <div className="aspect-square w-full overflow-hidden bg-[#FDFBF9] relative">
                         <img
                           src={product.imageUrl}
                           alt={product.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         {product.badge && (
-                          <span className="absolute top-2.5 left-2.5 bg-[#9A533E] text-white text-[10px] uppercase tracking-widest px-2.5 py-0.5 rounded-full font-semibold shadow-sm">
+                          <span className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 bg-[#9A533E] text-white text-[9px] sm:text-[10px] uppercase tracking-wider sm:tracking-widest px-2 sm:px-2.5 py-0.5 rounded-full font-semibold shadow-sm max-w-[65%] truncate">
                             {product.badge}
                           </span>
                         )}
                         {pill && (
                           <span
-                            className={`absolute top-2.5 right-2.5 text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${pill.className}`}
+                            className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 text-[9px] sm:text-[10px] font-semibold px-2 sm:px-2.5 py-0.5 rounded-full ${pill.className}`}
                           >
                             {pill.label}
                           </span>
                         )}
                       </div>
 
-                      <div className="p-3.5 sm:p-4">
-                        <div className="flex items-start justify-between gap-2.5">
-                          <h3 className="font-sans font-normal text-[13.5px] sm:text-sm tracking-[0.01em] leading-snug text-[#2B201D] line-clamp-2 min-h-[2.4rem] group-hover:text-[#9A533E] transition-colors">
+                      <div className="p-2.5 sm:p-4">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 sm:gap-2.5">
+                          <h3 className="font-sans font-normal text-xs sm:text-sm tracking-[0.01em] leading-snug text-[#2B201D] line-clamp-2 min-h-[2.1rem] sm:min-h-[2.4rem] group-hover:text-[#9A533E] transition-colors">
                             {product.title}
                           </h3>
-                          <span className="font-sans font-medium text-sm text-[#2B201D] whitespace-nowrap">
-                            {hasPriceSpread ? 'From ' : ''}
-                            {formatCents(product.priceCents)}
+                          <span className="font-sans font-medium text-xs sm:text-sm text-[#2B201D] whitespace-nowrap">
+                            {product.directCheckoutEnabled ? (
+                              <>
+                                {hasPriceSpread ? 'From ' : ''}
+                                {formatCents(product.priceCents)}
+                              </>
+                            ) : (
+                              <span className="text-[#9A533E] text-[11px] sm:text-xs font-semibold">
+                                {getMarketplacePriceLabel(product, { context: 'card' })}
+                              </span>
+                            )}
                           </span>
                         </div>
 
-                        <p className="text-xs text-[#2B201D]/75 font-light mt-1.5 line-clamp-1">
+                        <p className="hidden sm:block text-xs text-[#2B201D]/75 font-light mt-1.5 line-clamp-1">
                           {product.subtitle}
                         </p>
 
-                        <p className="text-[11px] text-[#3B2A22]/75 font-medium mt-1.5 min-h-[16px] truncate">
+                        <p className="text-[10px] sm:text-[11px] text-[#3B2A22]/75 font-medium mt-1 sm:mt-1.5 min-h-[15px] sm:min-h-[16px] truncate">
                           {product.leadTimeText || ''}
                         </p>
                       </div>
@@ -484,7 +592,7 @@ function BrowseHome() {
 
                     {/* Card Footer Actions — uniform height across all cards so primary buttons align */}
                     <div
-                      className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2.5 border-t border-[#E9DEC4]/50 space-y-1.5"
+                      className="px-2.5 sm:px-4 pb-2.5 sm:pb-4 pt-2 sm:pt-2.5 border-t border-[#E9DEC4]/50 space-y-1.5"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {product.directCheckoutEnabled ? (
@@ -496,7 +604,7 @@ function BrowseHome() {
                                 ? openProductModal(product)
                                 : handleQuickAddToBag(product)
                             }
-                            className={`w-full py-2 px-4 text-xs font-semibold uppercase tracking-wider rounded-full shadow-sm transition-colors inline-flex items-center justify-center gap-1.5 ${
+                            className={`w-full min-h-[38px] sm:min-h-[40px] py-2 px-3 sm:px-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider rounded-full shadow-sm transition-colors inline-flex items-center justify-center gap-1.5 ${
                               isJustAdded
                                 ? 'bg-[#1B4332] text-white'
                                 : 'bg-[#B8725C] hover:bg-[#9A533E] text-white'
@@ -514,7 +622,7 @@ function BrowseHome() {
                             )}
                           </button>
 
-                          <div className="min-h-[22px] flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-[#2B201D]/65">
+                          <div className="min-h-[20px] sm:min-h-[22px] flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] text-[#2B201D]/65">
                             {marketplaceEntries.length > 0 && (
                               <>
                                 <span>Also on:</span>
@@ -544,14 +652,14 @@ function BrowseHome() {
                                 href={url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex-1 py-2 px-4 bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#D4C3B0] text-[#2B201D] text-xs font-semibold uppercase tracking-wider rounded-full transition-colors inline-flex items-center justify-center gap-1.5"
+                                className="flex-1 min-h-[38px] sm:min-h-[40px] py-2 px-3 sm:px-4 bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#D4C3B0] text-[#2B201D] text-[11px] sm:text-xs font-semibold uppercase tracking-wider rounded-full transition-colors inline-flex items-center justify-center gap-1.5"
                               >
                                 <span>Shop on {MARKETPLACE_LABELS[key] || key}</span>
                                 <span aria-hidden="true">→</span>
                               </a>
                             ))}
                           </div>
-                          <div className="min-h-[22px]" aria-hidden="true" />
+                          <div className="min-h-[20px] sm:min-h-[22px]" aria-hidden="true" />
                         </>
                       )}
                     </div>
@@ -826,13 +934,102 @@ function BrowseHome() {
               </button>
 
               <div className="grid grid-cols-1 md:grid-cols-12">
-                <div className="md:col-span-5 bg-[#FDFBF9] flex items-center justify-center p-6 border-b md:border-b-0 md:border-r border-[#E9DEC4]">
-                  <img
-                    key={activeModalImageUrl}
-                    src={activeModalImageUrl}
-                    alt={selectedProduct.title}
-                    className="w-full h-full max-h-[360px] object-cover rounded-2xl border border-[#E9DEC4] shadow-sm transition-opacity duration-200"
-                  />
+                <div className="md:col-span-5 bg-[#FDFBF9] flex flex-col items-center justify-center p-5 sm:p-6 border-b md:border-b-0 md:border-r border-[#E9DEC4]">
+                  <div
+                    className="relative w-full aspect-square max-h-[360px] select-none touch-pan-y"
+                    onTouchStart={handleGalleryTouchStart}
+                    onTouchEnd={handleGalleryTouchEnd}
+                    data-testid="product-modal-gallery"
+                  >
+                    <img
+                      key={activeModalImageUrl}
+                      src={activeModalImageUrl}
+                      alt={
+                        activeModalImage?.alt &&
+                        !activeModalImage.alt
+                          .toLowerCase()
+                          .includes((selectedProduct.title || '').toLowerCase())
+                          ? `${selectedProduct.title} — ${activeModalImage.alt}`
+                          : activeModalImage?.alt || selectedProduct.title
+                      }
+                      className="w-full h-full object-cover rounded-2xl border border-[#E9DEC4] shadow-sm transition-opacity duration-200"
+                    />
+
+                    {modalImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handlePrevImage}
+                          aria-label="Previous photo"
+                          className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-[#2B201D] border border-[#E9DEC4] shadow-sm flex items-center justify-center transition-colors"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleNextImage}
+                          aria-label="Next photo"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-[#2B201D] border border-[#E9DEC4] shadow-sm flex items-center justify-center transition-colors"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+
+                        {/* Dot indicators */}
+                        <div
+                          className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-xs"
+                          role="tablist"
+                          aria-label="Product photos"
+                        >
+                          {modalImages.map((img, idx) => (
+                            <button
+                              key={img.id || idx}
+                              type="button"
+                              role="tab"
+                              aria-selected={idx === activeImageIndex}
+                              aria-label={`View photo ${idx + 1} of ${modalImages.length}`}
+                              onClick={() => setActiveImageIndex(idx)}
+                              className={`h-1.5 rounded-full transition-all ${
+                                idx === activeImageIndex
+                                  ? 'w-4 bg-white'
+                                  : 'w-1.5 bg-white/55 hover:bg-white/80'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Clickable Thumbnail Strip */}
+                  {modalImages.length > 1 && (
+                    <div
+                      className="mt-3 flex items-center justify-center gap-2 overflow-x-auto max-w-full pb-0.5"
+                      data-testid="product-modal-thumbnails"
+                    >
+                      {modalImages.map((img, idx) => {
+                        const isActive = idx === activeImageIndex;
+                        return (
+                          <button
+                            key={img.id || idx}
+                            type="button"
+                            onClick={() => setActiveImageIndex(idx)}
+                            aria-label={`Select thumbnail ${idx + 1}`}
+                            className={`w-12 h-12 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all ${
+                              isActive
+                                ? 'border-[#B8725C] ring-2 ring-[#B8725C]/25'
+                                : 'border-[#E9DEC4] opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.alt || `${selectedProduct.title} photo ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-5">
@@ -860,9 +1057,15 @@ function BrowseHome() {
                       {selectedProduct.title}
                     </h3>
                     <div className="flex items-baseline gap-3 mt-2">
-                      <span className="font-serif font-bold text-xl text-[#2B201D]">
-                        {formatCents(modalUnitPriceCents)}
-                      </span>
+                      {selectedProduct.directCheckoutEnabled ? (
+                        <span className="font-serif font-bold text-xl text-[#2B201D]">
+                          {formatCents(modalUnitPriceCents)}
+                        </span>
+                      ) : (
+                        <span className="font-sans font-semibold text-base text-[#9A533E]">
+                          {getMarketplacePriceLabel(selectedProduct, { context: 'modal' })}
+                        </span>
+                      )}
                       {selectedProduct.leadTimeText && (
                         <span className="text-xs text-[#3B2A22]/75">
                           {selectedProduct.leadTimeText}
@@ -887,7 +1090,7 @@ function BrowseHome() {
                               <button
                                 key={variant.id}
                                 type="button"
-                                onClick={() => setSelectedVariantId(variant.id)}
+                                onClick={() => handleSelectVariant(variant)}
                                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium border transition-all ${
                                   isSelected
                                     ? 'bg-[#B8725C] text-white border-[#B8725C] shadow-xs'

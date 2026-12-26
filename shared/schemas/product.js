@@ -170,6 +170,7 @@ export const ProductDocSchema = z
     tags: z.array(z.string().trim().min(1).max(40)),
     media: z.array(ProductMediaSchema).min(1),
     directCheckout: DirectCheckoutConfigSchema.optional(),
+    displayPriceCents: z.number().int().positive().optional(),
     externalListings: z.array(ExternalListingSchema),
     specifications: ProductSpecificationsSchema.optional(),
     compliance: ProductComplianceSchema,

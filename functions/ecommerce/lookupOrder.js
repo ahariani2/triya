@@ -69,6 +69,12 @@ export async function handleLookupOrder({
       orderNumber: order.orderNumber,
       paymentStatus: order.paymentStatus,
       fulfillmentStatus: order.fulfillmentStatus,
+      createdAt: order.createdAt || null,
+      paidAt: order.paidAt || null,
+      fulfillmentEvents: (order.fulfillmentEvents || []).map((ev) => ({
+        type: ev.type,
+        at: ev.at,
+      })),
       isGift,
       // Gift privacy: mask recipient city/state on gift orders; never expose street address
       destinationSummary: isGift

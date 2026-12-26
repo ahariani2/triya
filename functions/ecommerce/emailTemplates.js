@@ -1,5 +1,6 @@
 import { formatCurrencyCents } from '../shared/utils/money.js';
 import { escapeHtml } from '../shared/utils/sanitize.js';
+import { computeEstimatedDeliveryRange } from '../shared/utils/deliveryEstimate.js';
 
 export const FROM_ADDRESS = 'Triya Designs <orders@triyadesigns.com>';
 export const REPLY_TO_ADDRESS = 'support@triyadesigns.com';
@@ -35,6 +36,11 @@ function renderItemsHtml(items = []) {
 export function buildBuyerOrderConfirmationEmail(order) {
   const safeOrderNum = escapeHtml(order.orderNumber);
   const safeName = escapeHtml(order.customerName);
+  const deliveryEstimate = computeEstimatedDeliveryRange({
+    items: order.items,
+    shippingTier: order.shippingTier || 'STANDARD',
+    orderDate: order.paidAt || order.createdAt || new Date(),
+  });
   const giftHtml = order.gift
     ? `<p style="background:#F5EFE6;padding:10px 14px;border-radius:8px;"><strong>Gift Order:</strong> Prices will be hidden on the packing slip.${
         order.gift.message ? ` Gift note: &ldquo;${escapeHtml(order.gift.message)}&rdquo;` : ''
@@ -52,6 +58,9 @@ export function buildBuyerOrderConfirmationEmail(order) {
     html: `<div style="font-family:Georgia,serif;color:#2B201D;max-width:600px;">
       <h1 style="color:#B8725C;">Thank you for your order, ${safeName}!</h1>
       <p>Your order <strong>${safeOrderNum}</strong> has been confirmed.</p>
+      <p style="background:#E8F3EC;color:#1B4332;padding:10px 14px;border-radius:8px;font-size:14px;"><strong>${escapeHtml(
+        deliveryEstimate.label
+      )}</strong></p>
       ${giftHtml}
       <table style="width:100%;border-collapse:collapse;">${renderItemsHtml(order.items)}</table>
       <p style="margin-top:16px;">
