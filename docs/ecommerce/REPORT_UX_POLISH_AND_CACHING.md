@@ -1,74 +1,145 @@
-# UX Polish & Caching Sprint Report (`feat/ux-polish-and-caching-sprint`)
+# Full Implementation Report: UX Polish & Caching Sprint
 
-**Date:** 2026-12-25  
+**Branch:** `feat/ux-polish-and-caching-sprint`  
 **Base Branch:** `feat/ecommerce-checkout-m5-prep` (`c87ac39`)  
-**Target Branch:** `feat/ux-polish-and-caching-sprint`  
+**Implementation Commit:** `ad344ad`  
+**Date:** 2026-12-26  
+**Scope:** Dec 25 Demo Review — Storefront UX, Checkout/Order Polish, and CDN Caching / Security Hardening
 
 ---
 
-## Summary of Implemented Upgrades
+## 1. Executive Summary
 
-### 1. 2-Column Mobile Browse Grid (`src/pages/BrowseHome.jsx`)
-- Upgraded the storefront product grid from single-column on mobile to a crisp **2-column mobile grid** (`grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4`).
-- Switched card media containers to uniform `aspect-square` frames with tightened mobile badge sizing, stacked mobile title/price alignment, 2-line clamped sans-serif titles (`line-clamp-2`), and comfortable mobile tap targets (`min-h-[38px] sm:min-h-[40px]`).
+All 9 storefront UX, checkout, and caching/security upgrades from the Dec 25 demo review have been implemented, unit-tested, Firestore-emulator-tested, linted, and built cleanly on `feat/ux-polish-and-caching-sprint`.
 
-### 2. Marketplace-Only Digital Listing Price Fix (`src/services/catalogService.js`, `src/pages/BrowseHome.jsx`, `shared/schemas/product.js`)
-- Added optional `displayPriceCents` to `ProductDocSchema` and surfaced `displayPriceCents` and `isDigitalOnly` in `adaptProductDocForStorefront`.
-- Eliminated `$0.00` rendering on marketplace-only digital listings (e.g., `TR-DIGI-DESI`): cards now render **`"Digital on Etsy"`** and the product modal renders **`"See price on Etsy"`** (or formatted `displayPriceCents` if provided).
-
-### 3. Multi-Image Swipeable Product Gallery (`src/pages/BrowseHome.jsx`, `src/services/catalogService.js`)
-- Exposed the normalized `images: [{ id, url, alt, isPrimary }]` array and variant `mediaId` from `adaptProductDocForStorefront`.
-- Upgraded the Product Detail modal image viewer with:
-  - Touch-swipeable horizontal navigation (`onTouchStart` / `onTouchEnd` with 40px swipe threshold).
-  - Subtle Previous/Next arrow buttons, dot indicators, and a clickable thumbnail strip whenever `images.length > 1`.
-  - Bidirectional variant sync: clicking a variant swatch with a linked `mediaId` jumps the carousel directly to that photo while keeping free swiping/thumbnail browsing available.
-
-### 4. Smart FAQ Pre-Screening & Nonprofit Tax Exemption (`src/components/prototype/SupportIssueModal.jsx`, `src/components/prototype/supportFaqTopics.js`, `src/pages/FaqPage.jsx`)
-- Added interactive topic pre-screening (`Order status / tracking`, `International shipping`, `Returns & final sale`, `Custom text typo / edit`, `Nonprofit (501(c)(3)) tax exemption`) plus live keyword matching in `SupportIssueModal`.
-- Selecting a topic immediately displays the **instant FAQ answer + self-service CTA** (linking to `/order/lookup`, Etsy international shop, `/policies/returns`, or `/faq`) *before* revealing the **"Send message to Trisha"** form, with a clear **`"Did this help?"` → `"Yes, all set"` / `"I still need help → Contact us"`** toggle.
-- Added the **Nonprofit (501(c)(3)) Tax Exemption** FAQ entry on `/faq` explaining Texas Form 01-339 for TX nonprofits and noting that out-of-state nonprofits already pay `$0` sales tax at checkout.
-
-### 5. Connected Order Status Timeline (`src/pages/OrderLookupPrototype.jsx`, `functions/ecommerce/lookupOrder.js`)
-- Replaced the 4 separate status cards with a single connected progress stepper (`Order Placed` → `In Production` → `Shipped` → `Delivered`) that renders horizontally on `sm+` viewports and vertically on mobile.
-- Displays completed checkmarks (`#1B4332`), active terracotta step ring (`#B8725C`), and step timestamps (surfacing sanitized `createdAt`, `paidAt`, `fulfillmentEvents`, and shipment timestamps from `lookupOrder`).
-
-### 6. All-Numeric 10-Digit Order IDs (`shared/utils/orderNumber.js`, `shared/schemas/order.js`, `functions/shared/`)
-- Switched `generateOrderNumber()` to generate cryptographically random **10-digit all-numeric** order IDs (`YY` + 8 random digits via `crypto.randomInt(0, 100_000_000)`, e.g. `2648192045`).
-- Exported `OrderNumberSchema` accepting **both** the new 10-digit numeric format and legacy Crockford Base32 `TR-YY-XXXXXX` codes (keeping existing test orders like `TR-26-TJX1X0` valid and searchable).
-- Synced `shared/` into `functions/shared/` via `npm run sync:shared`.
-
-### 7. Estimated Delivery Date Range (`shared/utils/deliveryEstimate.js`, `src/pages/OrderSuccess.jsx`, `functions/ecommerce/emailTemplates.js`)
-- Added pure business-day helper `computeEstimatedDeliveryRange({ items, shippingTier, orderDate })` and `addBusinessDays(startDate, businessDays)` (skipping weekends).
-- Computes processing (`1–2` business days for `IN_STOCK`, `2–4` for `MADE_TO_ORDER`, taking the max across all items in the order) + carrier transit (`3–5` business days Standard, `2–3` Expedited).
-- Displays **`"Estimated Delivery: <Month Day> – <Month Day>"`** on `/order/success` and inside the Buyer Order Confirmation email (`buildBuyerOrderConfirmationEmail`).
-
-### 8. Bidirectional B2C ↔ B2B Switching (`src/components/Navbar.jsx`, `src/components/retail/RetailNavbar.jsx`)
-- Added a `"Shop Retail"` pill link (`/browse`) and a live Shopping Bag count badge (`/browse?bag=1`, visible whenever the bag has items and synced via `PROTOTYPE_UPDATED_EVENT` + `storage`) to both desktop and mobile views of the B2B `/business` `Navbar`, complementing the existing `"Custom Confetti & B2B"` link on `RetailNavbar`.
-
-### 9. CDN-Cached Catalog Endpoint, Admin CORS Allowlist & `maxInstances` Caps (`functions/ecommerce/getCatalog.js`, `functions/index.js`, `firebase.json`, `src/services/catalogService.js`)
-- Created pure `functions/ecommerce/getCatalog.js` querying active `products/`, validating against `ProductDocSchema`, sorting by `featuredRank` ascending / `sortScore` descending, and setting `Cache-Control: public, max-age=300, s-maxage=600`.
-- Wired `fetchActiveCatalog()` in `src/services/catalogService.js` to fetch `/api/catalog` when `isLiveBackendEnabled()` is true, with graceful fallback to Firestore and the local seed catalog.
-- Added `/api/catalog` → `getCatalog` rewrite in `firebase.json`.
-- Added strict `ADMIN_CORS_ORIGINS` (`['https://admin.triyadesigns.com', /^https:\/\/triya-designs.*\.web\.app$/, /^http:\/\/localhost:\d+$/]`) to `adminUpdateFulfillment`, `adminIssueRefund`, and `adminAnonymizeCustomer` in `functions/index.js`.
-- Added `maxInstances: 10` caps to all HTTP Cloud Functions in `functions/index.js`.
-- Confirmed untouched: `firestore.rules`, `replicateQuoteToAdmin`, live B2B `quotes/` and `mail/` flows, and `src/utils/analytics.js` / telemetry files.
+### Parallel-Branch & Live-Flow Safety Guarantees
+- **Untouched (strictly isolated):**
+  - `firestore.rules` (not modified)
+  - `replicateQuoteToAdmin` in `functions/index.js` (not modified)
+  - Live B2B `quotes/` and `mail/` flows (not modified)
+  - `src/utils/analytics.js` and all telemetry files (left completely untouched for the parallel `feat/first-party-telemetry` branch — zero merge conflicts expected)
 
 ---
 
-## Verification Results
+## 2. Detailed Feature Breakdown
+
+### 1. 2-Column Mobile Browse Grid
+- **Files:** `src/pages/BrowseHome.jsx`
+- **Changes:**
+  - Updated product grid container (`data-testid="product-grid"`) to `grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4`.
+  - Switched card media frames to `aspect-square` with responsive badge sizing (`text-[9px] sm:text-[10px]`).
+  - Stacked title and price vertically on `< sm` (`flex-col sm:flex-row`) so 2-line clamped sans-serif titles (`line-clamp-2`) remain crisp and readable on narrow mobile screens.
+  - Increased mobile action button tap targets (`min-h-[38px] sm:min-h-[40px]`).
+
+### 2. Fix `$0.00` Display on Marketplace-Only Digital Listings
+- **Files:** `shared/schemas/product.js`, `functions/shared/schemas/product.js`, `src/services/catalogService.js`, `src/pages/BrowseHome.jsx`
+- **Changes:**
+  - Added optional `displayPriceCents: z.number().int().positive().optional()` to `ProductDocSchema`.
+  - Exposed `displayPriceCents` and `isDigitalOnly` in `adaptProductDocForStorefront`.
+  - Added `getMarketplacePriceLabel(product, { context })` in `BrowseHome.jsx`: when `directCheckoutEnabled` is `false` (e.g., `TR-DIGI-DESI`), cards display **`"Digital on Etsy"`** and modals display **`"See price on Etsy"`** (or formatted `displayPriceCents` if present). `$0.00` is never rendered.
+
+### 3. Multi-Image Swipeable Product Gallery
+- **Files:** `src/services/catalogService.js`, `src/pages/BrowseHome.jsx`
+- **Changes:**
+  - Exposed full `images: [{ id, url, alt, isPrimary }]` and per-variant `mediaId` from `adaptProductDocForStorefront`.
+  - Upgraded the Product Detail modal viewer (`data-testid="product-modal-gallery"`) with:
+    - Horizontal touch-swipe detection (`onTouchStart` / `onTouchEnd`, 40px threshold).
+    - Previous / Next arrow buttons (`ChevronLeft`, `ChevronRight`).
+    - Accessible dot indicators (`role="tablist"` / `role="tab"`).
+    - Clickable thumbnail strip (`data-testid="product-modal-thumbnails"`) when `images.length > 1`.
+    - Variant sync: clicking a variant swatch with a linked `mediaId` jumps the carousel to that image while still allowing free swiping/clicking across all photos.
+
+### 4. Smart FAQ Pre-Screening / Deflection & Nonprofit Tax Exemption
+- **Files:** `src/components/prototype/supportFaqTopics.js` (new), `src/components/prototype/SupportIssueModal.jsx`, `src/pages/FaqPage.jsx`
+- **Changes:**
+  - Added 5 pre-screening topics (`Order status / tracking`, `International shipping`, `Returns & final sale`, `Custom text typo / edit`, `Nonprofit (501(c)(3)) tax exemption`) plus live keyword matching (`matchSupportFaqTopic`).
+  - Selecting a topic immediately renders the instant FAQ answer card (`data-testid="support-instant-faq"`) + self-service CTA (`/order/lookup`, `https://triyadesigns.etsy.com`, `/policies/returns`, `/faq`) *before* revealing the **"Send message to Trisha"** form.
+  - Added a `"Did this help?"` bar with **`"Yes, all set"`** and **`"I still need help → Contact us"`** actions.
+  - Added the **Nonprofit (501(c)(3)) Tax Exemption** FAQ entry on `/faq` explaining TX Form 01-339 for Texas nonprofits and clarifying that out-of-state nonprofits already pay `$0` sales tax at checkout.
+
+### 5. Connected Order Status Timeline
+- **Files:** `src/pages/OrderLookupPrototype.jsx`, `functions/ecommerce/lookupOrder.js`
+- **Changes:**
+  - Replaced the 4 separate status cards with a single connected progress stepper (`data-testid="order-status-timeline"`): **`Order Placed` → `In Production` → `Shipped` → `Delivered`**.
+  - Horizontal stepper on `sm+` viewports and vertical connected timeline on mobile, showing completed sage-green checkmarks (`#1B4332`), active terracotta ring (`#B8725C`), and step timestamps.
+  - Extended `lookupOrder.js` response with sanitized `createdAt`, `paidAt`, and `fulfillmentEvents: [{ type, at }]` (zero PII/actor leaks).
+
+### 6. All-Numeric 10-Digit Order IDs (with Legacy Compatibility)
+- **Files:** `shared/utils/orderNumber.js`, `shared/schemas/order.js`, `functions/shared/utils/orderNumber.js`, `functions/shared/schemas/order.js`, `tests/unit/orderNumber.test.js`, `tests/rules/ecommerce.m2.test.js`
+- **Changes:**
+  - Switched `generateOrderNumber()` to `YY` + 8 cryptographically random digits via `crypto.randomInt(0, 100_000_000)` (e.g., `2648192045`).
+  - Exported `OrderNumberSchema` matching `/^(?:\d{10}|TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7})$/` so existing legacy orders (e.g., `TR-26-TJX1X0`) remain valid and searchable.
+  - Synced into `functions/shared/` via `npm run sync:shared`.
+
+### 7. Estimated Delivery Date Range
+- **Files:** `shared/utils/deliveryEstimate.js` (new), `functions/shared/utils/deliveryEstimate.js` (synced), `src/pages/OrderSuccess.jsx`, `functions/ecommerce/emailTemplates.js`, `tests/unit/deliveryEstimate.test.js` (new)
+- **Changes:**
+  - Added pure `computeEstimatedDeliveryRange({ items, shippingTier, orderDate })` and `addBusinessDays(startDate, businessDays)` (UTC calendar arithmetic skipping Sat/Sun).
+  - Processing: `1–2` business days for `IN_STOCK`, `2–4` business days for `MADE_TO_ORDER` (takes max across all items in the order).
+  - Transit: `3–5` business days `STANDARD`, `2–3` business days `EXPEDITED`.
+  - Displays **`"Estimated Delivery: <Month Day> – <Month Day>"`** on `/order/success` (`data-testid="estimated-delivery-banner"`) and in the Buyer Order Confirmation email (`buildBuyerOrderConfirmationEmail`).
+
+### 8. Bidirectional B2C ↔ B2B Switching
+- **Files:** `src/components/Navbar.jsx` (paired with existing `/business` link in `src/components/retail/RetailNavbar.jsx`)
+- **Changes:**
+  - Added a `"Shop Retail"` link (`/browse`) and live Shopping Bag badge (`/browse?bag=1`, visible whenever `bagCount > 0`, synced via `PROTOTYPE_UPDATED_EVENT` and `storage`) to both desktop and mobile views of the B2B `/business` navbar.
+
+### 9. CDN-Cached Catalog Endpoint, Admin CORS Allowlist & `maxInstances` Caps
+- **Files:** `functions/ecommerce/getCatalog.js` (new), `functions/index.js`, `firebase.json`, `src/services/catalogService.js`
+- **Changes:**
+  - Created pure `handleGetCatalog({ db })` in `functions/ecommerce/getCatalog.js` querying active `products/`, validating via `ProductDocSchema`, sorting by `featuredRank` asc → `sortScore` desc → `title` asc, and setting `Cache-Control: public, max-age=300, s-maxage=600`.
+  - Wired `fetchActiveCatalog()` in `src/services/catalogService.js` to fetch `/api/catalog` when `isLiveBackendEnabled()` is `true`, with graceful fallback to Firestore and then the local seed catalog.
+  - Added `/api/catalog` → `getCatalog` rewrite in `firebase.json`.
+  - Added strict `ADMIN_CORS_ORIGINS` (`['https://admin.triyadesigns.com', /^https:\/\/triya-designs.*\.web\.app$/, /^http:\/\/localhost:\d+$/]`) to `adminUpdateFulfillment`, `adminIssueRefund`, and `adminAnonymizeCustomer` in `functions/index.js`.
+  - Added `maxInstances: 10` caps to all HTTP Cloud Functions in `functions/index.js` (`getCatalog`, `createCheckoutSession`, `stripeWebhook`, `getOrderSummary`, `lookupOrder`, `submitSupportIssue`, `ogMetaRenderer`, `adminUpdateFulfillment`, `adminIssueRefund`, `adminAnonymizeCustomer`).
+
+---
+
+## 3. Complete File Manifest (26 Files)
+
+- **New Files (7):**
+  - `functions/ecommerce/getCatalog.js`
+  - `shared/utils/deliveryEstimate.js`
+  - `functions/shared/utils/deliveryEstimate.js`
+  - `src/components/prototype/supportFaqTopics.js`
+  - `tests/unit/deliveryEstimate.test.js`
+  - `tests/unit/uxPolishAndCaching.test.jsx`
+  - `docs/ecommerce/REPORT_UX_POLISH_AND_CACHING.md`
+- **Modified Files (19):**
+  - `firebase.json`
+  - `functions/index.js`
+  - `functions/ecommerce/emailTemplates.js`
+  - `functions/ecommerce/lookupOrder.js`
+  - `shared/schemas/order.js` & `functions/shared/schemas/order.js`
+  - `shared/schemas/product.js` & `functions/shared/schemas/product.js`
+  - `shared/utils/orderNumber.js` & `functions/shared/utils/orderNumber.js`
+  - `src/components/Navbar.jsx`
+  - `src/components/prototype/SupportIssueModal.jsx`
+  - `src/pages/BrowseHome.jsx`
+  - `src/pages/FaqPage.jsx`
+  - `src/pages/OrderLookupPrototype.jsx`
+  - `src/pages/OrderSuccess.jsx`
+  - `src/services/catalogService.js`
+  - `tests/unit/orderNumber.test.js`
+  - `tests/rules/ecommerce.m2.test.js`
+
+---
+
+## 4. Verification Results
 
 | Check | Command | Result |
 |---|---|---|
-| Shared Sync | `npm run sync:shared` | **PASS** (`shared/` synced cleanly into `functions/shared/`) |
-| Unit & Component Tests | `npm test` | **PASS — 87/87 tests across 19 files** (including new `deliveryEstimate.test.js` & `uxPolishAndCaching.test.jsx`) |
-| Firestore Rules & Emulator Tests | `npm run test:rules` | **PASS — 26/26 tests across 6 files** against local Firestore Emulator (`demo-triya-designs`) |
-| ESLint | `npm run lint` | **PASS — 0 errors** (5 pre-existing React hooks warnings in untouched `Hero.jsx` & `ProductBrowser.jsx`) |
-| Production Build | `npm run build` | **PASS — 0 errors** (`vite build` succeeded cleanly) |
+| Shared Sync | `npm run sync:shared` | **PASS** — `shared/` synced cleanly into `functions/shared/` |
+| Unit & Component Tests | `npm test` | **PASS — 87/87 passed** across 19 test files |
+| Firestore Rules & Emulator Tests | `npm run test:rules` | **PASS — 26/26 passed** across 6 Firestore Emulator suites |
+| ESLint | `npm run lint` | **PASS — 0 errors** (5 pre-existing warnings in untouched `Hero.jsx` & `ProductBrowser.jsx`) |
+| Production Build | `npm run build` | **PASS — 0 errors** (`vite build` clean) |
 | Cloud Functions Syntax | `node -c functions/index.js` | **PASS** |
 
 ---
 
-## UX Notes
-- **Mobile Browse Ergonomics:** The 2-column square grid keeps 4 products visible above/near the fold on standard mobile viewports while preserving full-width title readability via vertical title/price stacking on `< sm`.
-- **Zero-Confusion Digital Pricing:** Replacing `$0.00` with `"Digital on Etsy"` / `"See price on Etsy"` removes the false impression that printable PDFs are free while nudging buyers cleanly to Etsy.
-- **Support Ticket Deflection:** Surfacing instant self-service answers for the top 5 buyer questions (tracking, international shipping, returns/final sale, custom typos, and 501(c)(3) tax exemption) reduces manual support volume while keeping a 1-click escape hatch (`"I still need help → Contact us"`) when Trisha's intervention is genuinely needed.
+## 5. Master Thread Merge & Deploy Checklist
+1. Merge `feat/ux-polish-and-caching-sprint` into `feat/ecommerce-checkout-m5-prep` (and merge parallel `feat/first-party-telemetry` cleanly — zero overlapping files with `src/utils/analytics.js`).
+2. Re-run `npm run sync:shared && npm test && npm run test:rules && npm run lint && npm run build` after merge.
+3. Deploy updated Cloud Functions (`getCatalog` + updated HTTP functions with `maxInstances: 10` & Admin CORS allowlist) and Hosting (`firebase.json` `/api/catalog` rewrite) to Preview Channel or production when ready.
+4. Update `docs/ecommerce/PROGRESS_LOG.md` on `feat/ecommerce-checkout-m5-prep` once merged.
