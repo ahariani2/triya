@@ -1,6 +1,14 @@
 import { ProductDocSchema } from '../shared/schemas/product.js';
 import { formatCurrencyCents } from '../shared/utils/money.js';
 import { escapeHtml } from '../shared/utils/sanitize.js';
+import { isAllowedCheckoutOrigin } from './createCheckoutSession.js';
+
+export const DEFAULT_OG_ORIGIN = 'https://triyadesigns.com';
+
+export function resolveSafeOgOrigin(origin) {
+  const candidate = typeof origin === 'string' ? origin.trim() : '';
+  return isAllowedCheckoutOrigin(candidate) ? candidate : DEFAULT_OG_ORIGIN;
+}
 
 /**
  * Inject dynamic OpenGraph meta tags for `/product/:sku` social link unfurling
@@ -10,7 +18,7 @@ export async function renderProductOgHtml({
   sku,
   db,
   baseHtml,
-  origin = 'https://triyadesigns.com',
+  origin = DEFAULT_OG_ORIGIN,
 }) {
   const cleanSku = typeof sku === 'string' ? sku.trim() : '';
   if (!cleanSku) {
@@ -37,7 +45,7 @@ export async function renderProductOgHtml({
     ? `${product.title} — ${formatCurrencyCents(minPriceCents)} | Triya Designs`
     : `${product.title} | Triya Designs`;
 
-  const normalizedOrigin = String(origin || 'https://triyadesigns.com').replace(/\/+$/, '');
+  const normalizedOrigin = resolveSafeOgOrigin(origin).replace(/\/+$/, '');
   const rawImageUrl = primaryMedia?.url || '';
   const absoluteImageUrl = rawImageUrl.startsWith('/')
     ? `${normalizedOrigin}${rawImageUrl}`

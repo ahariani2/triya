@@ -10,6 +10,11 @@ function toEpochMs(value) {
   return 0;
 }
 
+function toIsoOrNull(value) {
+  const ms = toEpochMs(value);
+  return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
+}
+
 /**
  * Pure, dependency-injected `getOrderSummary` handler (TDD v2.1 §4).
  * - Returns `{ status: 'confirming' }` if checkout intent is still `OPEN`.
@@ -66,6 +71,9 @@ export async function handleGetOrderSummary({ sessionId, db, nowMs = Date.now() 
         taxCents: order.taxCents,
         discountCents: order.discountCents,
         grandTotalCents: order.grandTotalCents,
+        paidAt: toIsoOrNull(order.paidAt),
+        createdAt: toIsoOrNull(order.createdAt),
+        shippingTier: order.shippingTier || 'STANDARD',
         items: (order.items || []).map((item) => ({
           sku: item.sku,
           title: item.title,
@@ -75,6 +83,8 @@ export async function handleGetOrderSummary({ sessionId, db, nowMs = Date.now() 
           quantity: item.quantity,
           unitPriceCents: item.unitPriceCents,
           lineTotalCents: item.lineTotalCents,
+          isFinalSale: Boolean(item.isFinalSale),
+          ...(item.fulfillmentMode ? { fulfillmentMode: item.fulfillmentMode } : {}),
         })),
       },
     };

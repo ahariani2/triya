@@ -94,7 +94,7 @@ export const SUPPORT_FAQ_TOPICS = [
     ],
     title: 'Nonprofit (501(c)(3)) Tax Exemption',
     answer:
-      'Out-of-state (non-Texas) nonprofits already pay $0 sales tax automatically at checkout. Texas-based 501(c)(3) organizations can email a completed Texas Form 01-339 to support@triyadesigns.com for a tax-exempt invoice or post-checkout tax refund.',
+      'Orders shipped outside Texas (to states where we do not collect sales tax) are not charged sales tax automatically at checkout. Any qualifying 501(c)(3) organization shipping to a Texas address may email a completed Texas Sales & Use Tax Exemption Certification (Form 01-339) to support@triyadesigns.com for a tax-exempt invoice or post-checkout tax refund.',
     cta: {
       label: 'View Tax Exemption FAQ',
       to: '/faq',

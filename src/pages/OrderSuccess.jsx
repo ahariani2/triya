@@ -72,6 +72,9 @@ function buildLocalOrderReceipt(sessionId) {
     taxCents: matched.taxCents,
     discountCents: 0,
     grandTotalCents: matched.grandTotalCents,
+    paidAt: matched.paidAt || null,
+    createdAt: matched.createdAt || null,
+    shippingTier: matched.shippingTier || 'STANDARD',
     items: (matched.items || []).map((item) => ({
       ...item,
       lineTotalCents:
@@ -217,12 +220,17 @@ function OrderSuccess({ fetchSummary = defaultFetchSummary, pollIntervalMs = POL
                     orderDate: state.receipt.paidAt || state.receipt.createdAt || new Date(),
                   });
                   return (
-                    <div
-                      data-testid="estimated-delivery-banner"
-                      className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-1.5 rounded-full bg-[#E8F3EC] text-[#1B4332] border border-[#B7D7C2] text-xs font-semibold"
-                    >
-                      <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{estimate.label}</span>
+                    <div className="mt-2 space-y-1">
+                      <div
+                        data-testid="estimated-delivery-banner"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E8F3EC] text-[#1B4332] border border-[#B7D7C2] text-xs font-semibold"
+                      >
+                        <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{estimate.label}</span>
+                      </div>
+                      <p className="text-[11px] text-[#2B201D]/65">
+                        Estimated (not guaranteed); excludes US holidays
+                      </p>
                     </div>
                   );
                 })()}

@@ -53,6 +53,7 @@ describe('OrderSuccess (/order/success)', () => {
     });
     expect(screen.getByText(/TR-26-K7M9P2/)).toBeInTheDocument();
     expect(screen.getByText(/Austin, TX/)).toBeInTheDocument();
+    expect(screen.getByText(/Estimated \(not guaranteed\); excludes US holidays/i)).toBeInTheDocument();
     expect(window.localStorage.getItem('triya_personalization_draft')).toBeNull();
   });
 

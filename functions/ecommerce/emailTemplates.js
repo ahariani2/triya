@@ -60,7 +60,7 @@ export function buildBuyerOrderConfirmationEmail(order) {
       <p>Your order <strong>${safeOrderNum}</strong> has been confirmed.</p>
       <p style="background:#E8F3EC;color:#1B4332;padding:10px 14px;border-radius:8px;font-size:14px;"><strong>${escapeHtml(
         deliveryEstimate.label
-      )}</strong></p>
+      )}</strong><br/><span style="font-size:12px;font-weight:normal;color:#2D5A43;">Estimated (not guaranteed); excludes US holidays</span></p>
       ${giftHtml}
       <table style="width:100%;border-collapse:collapse;">${renderItemsHtml(order.items)}</table>
       <p style="margin-top:16px;">

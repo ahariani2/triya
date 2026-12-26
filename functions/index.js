@@ -140,11 +140,20 @@ function getStripeClient() {
 }
 
 function getClientIp(req) {
+  if (typeof req.ip === 'string' && req.ip.trim()) {
+    return req.ip.trim();
+  }
   const forwarded = req.headers['x-forwarded-for'];
   if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim();
+    const parts = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
-  return req.ip || '0.0.0.0';
+  return '0.0.0.0';
 }
 
 function getRequestOrigin(req) {
@@ -189,17 +198,22 @@ function sendJsonError(res, err) {
   const status = err?.statusCode || 500;
   if (status >= 500) {
     console.error('Cloud Function error:', err);
+    res.status(status).json({
+      error: 'An unexpected error occurred. Please try again.',
+    });
+    return;
   }
   res.status(status).json({
-    error: err?.message || 'Internal server error',
+    error: err?.message || 'Request failed',
     ...(err?.details ? { details: err.details } : {}),
   });
 }
 
 const ADMIN_CORS_ORIGINS = [
   'https://admin.triyadesigns.com',
-  /^https:\/\/triya-designs.*\.web\.app$/,
-  /^http:\/\/localhost:\d+$/,
+  'https://triya-designs.web.app',
+  /^https:\/\/triya-designs--[a-z0-9-]+\.web\.app$/,
+  ...(process.env.FUNCTIONS_EMULATOR === 'true' ? [/^http:\/\/localhost:\d+$/] : []),
 ];
 
 exports.getCatalog = onRequest(
@@ -348,7 +362,9 @@ exports.ogMetaRenderer = onRequest({ maxInstances: 10 }, async (req, res) => {
   }
   try {
     const { renderProductOgHtml } = await import('./ecommerce/ogMetaRenderer.js');
-    const origin = getRequestOrigin(req);
+    const { isAllowedCheckoutOrigin } = await import('./ecommerce/createCheckoutSession.js');
+    const rawOrigin = getRequestOrigin(req);
+    const origin = isAllowedCheckoutOrigin(rawOrigin) ? rawOrigin : 'https://triyadesigns.com';
     const pathSegments = (req.path || '').split('/').filter(Boolean);
     const sku =
       (typeof req.query.sku === 'string' && req.query.sku) ||

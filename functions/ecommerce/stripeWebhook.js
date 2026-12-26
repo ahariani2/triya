@@ -57,6 +57,7 @@ export async function handleStripeWebhook({
   sendRefundEmail = null,
   sendEmail = null,
   nowMs = Date.now(),
+  generateOrderNumberFn = generateOrderNumber,
 }) {
   if (!rawBody || !signature) {
     return { statusCode: 400, body: { error: 'Missing webhook payload or signature' } };
@@ -182,9 +183,23 @@ export async function handleStripeWebhook({
       const orderId = existingOrderDoc
         ? existingOrderDoc.id
         : `ord_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-      const orderNumber = existingOrderDoc
-        ? existingOrderData.orderNumber
-        : generateOrderNumber({ year: nowDate.getUTCFullYear() });
+      let orderNumber = existingOrderDoc ? existingOrderData.orderNumber : null;
+      if (!orderNumber) {
+        const year = nowDate.getUTCFullYear();
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const candidate = generateOrderNumberFn({ year });
+          const collisionSnap = await tx.get(
+            db.collection('orders').where('orderNumber', '==', candidate).limit(1)
+          );
+          if (collisionSnap.empty) {
+            orderNumber = candidate;
+            break;
+          }
+        }
+        if (!orderNumber) {
+          throw new Error('Failed to generate unique orderNumber after 5 attempts');
+        }
+      }
 
       // Out-of-order protection: never overwrite REFUNDED or DISPUTED with PAID
       const existingPaymentStatus = existingOrderData?.paymentStatus;

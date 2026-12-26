@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ShippingCarrier } from '../../shared/schemas/enums.js';
+import { SupportDiagnosticsSchema } from '../../shared/schemas/order.js';
 import {
   buildTrackingUrl,
   escapeHtml,
@@ -45,6 +46,8 @@ describe('shared/utils/sanitize', () => {
     const scrubbed = scrubSupportDiagnostics({
       route: '/order/success?session_id=cs_secret#top',
       screenContext: 'Receipt for a@b.com',
+      supportTopic: 'tracking',
+      orderNumber: '2648192045',
       recentErrors: [
         'Error: call +1 (415) 555-9999 or help@foo.com at https://x.test/a?token=1',
         '',
@@ -58,11 +61,14 @@ describe('shared/utils/sanitize', () => {
     expect(scrubbed).toEqual({
       route: '/order/success',
       screenContext: 'Receipt for [REDACTED_EMAIL]',
+      supportTopic: 'tracking',
+      orderNumber: '2648192045',
       recentErrors: ['Error: call [REDACTED_PHONE] or [REDACTED_EMAIL] at https://x.test/a'],
       userAgent: 'Mozilla/5.0',
       viewport: '1280x800',
       appVersion: '1.0.0',
     });
+    expect(SupportDiagnosticsSchema.safeParse(scrubbed).success).toBe(true);
     expect(scrubSupportDiagnostics(null)).toEqual({});
   });
 

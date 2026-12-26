@@ -263,3 +263,8 @@
    - ~~Add *"US-only direct checkout — international visitors can order via our Etsy shop"* note + link in storefront/modal/FAQ.~~ *(Done in `feat/b2b-payment-link-and-polish`)*
    - ~~Complete remaining 4 medium audit items (`getOrderSummary` expiry/gift masking, `ogMetaRenderer` absolute `og:image`, `OTHER` carrier tracking URL, `migrate-sheet-to-firestore.mjs --write`).~~ *(Done in `feat/b2b-payment-link-and-polish`)*
    - Coordinate with Trisha to add Resend SPF/DKIM/DMARC DNS records on `triyadesigns.com`.
+   - Build B2B Custom Proof Link (`/custom/:token` + `createCustomProof` + unified cart + fixed Stripe `paymentLinks`/Checkout + ACH `async_payment_*` webhook + TX Form 01-339 validation + DSAR scrubbing).
+   - **Firestore Delta-Sync Caching in `triya-admin`:** Enable IndexedDB persistent local cache + `where('updatedAt', '>', lastSyncedAt)` delta queries so reopening `triya-admin` only reads documents modified since the last read.
+   - **First-Party Telemetry (1-Write-Per-Session Pattern):** Hold `feat/first-party-telemetry` until user shares their proven 1-write-per-session pattern from prior projects (eliminating hot-doc contention, read/write amplification, and `PHONE_REGEX` 10-digit order ID collision).
+6. **FULL PRE-LAUNCH 5-LENS AUDIT GATE (MANDATORY BEFORE LIVE LAUNCH):**
+   - Run a full independent multi-lens code review (Engineering, Security, Firebase Quota/Cost, Privacy/PII/GPC, Legal/Tax/FTC/CAN-SPAM) across both `triya-website` and `triya-admin` + \$1 live smoke test before opening `triyadesigns.com` to public retail traffic.

@@ -30,13 +30,18 @@ describe('src/utils/analytics (GPC & privacy controls, TDD §5.2)', () => {
     expect(isAnalyticsOptedOut()).toBe(false);
   });
 
-  it('strips session_id and email query params from relative and absolute URLs', () => {
+  it('strips session_id, email, orderId, and orderNumber query params from relative and absolute URLs', () => {
     expect(sanitizeAnalyticsUrl('/order/success?session_id=cs_live_123&ref=stripe')).toBe(
       '/order/success?ref=stripe'
     );
     expect(
-      sanitizeAnalyticsUrl('https://triyadesigns.com/order/success?session_id=cs_123&email=a@b.com')
+      sanitizeAnalyticsUrl(
+        'https://triyadesigns.com/order/success?session_id=cs_123&email=a@b.com'
+      )
     ).toBe('https://triyadesigns.com/order/success');
+    expect(
+      sanitizeAnalyticsUrl('/order/lookup?orderId=2648192045&orderNumber=TR-26-K7M9P2&tab=status')
+    ).toBe('/order/lookup?tab=status');
   });
 
   it('hashes orderNumber into a one-way opaque transaction_id', async () => {

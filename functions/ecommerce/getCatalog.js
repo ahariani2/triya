@@ -1,6 +1,7 @@
 import { ProductDocSchema } from '../shared/schemas/product.js';
 
-export const CATALOG_CACHE_CONTROL = 'public, max-age=300, s-maxage=600';
+export const CATALOG_CACHE_CONTROL =
+  'public, max-age=300, s-maxage=600, stale-while-revalidate=60';
 
 function normalizeTimestamp(val) {
   if (!val) return val;
@@ -61,6 +62,7 @@ export async function handleGetCatalog({ db }) {
   const snapshot = await db
     .collection('products')
     .where('active', '==', true)
+    .limit(200)
     .get();
 
   const validProducts = [];
@@ -69,6 +71,15 @@ export async function handleGetCatalog({ db }) {
     const parsed = ProductDocSchema.safeParse(serialized);
     if (parsed.success && parsed.data.active) {
       validProducts.push(parsed.data);
+    } else if (!parsed.success) {
+      console.warn(
+        JSON.stringify({
+          severity: 'WARNING',
+          event: 'catalog_product_schema_invalid',
+          sku: docSnap.id,
+          issues: parsed.error.issues,
+        })
+      );
     }
   }
 

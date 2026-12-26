@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidOrderNumber } from '../shared/utils/orderNumber.js';
 import { checkAndIncrementRateLimit } from './rateLimit.js';
 
 export const LookupOrderRequestSchema = z
@@ -25,6 +26,9 @@ export async function handleLookupOrder({
   }
 
   const orderNumber = parsed.data.orderNumber.toUpperCase();
+  if (!isValidOrderNumber(orderNumber)) {
+    return { statusCode: 400, body: { error: 'Valid orderNumber and email are required' } };
+  }
   const normalizedEmail = parsed.data.email.toLowerCase();
 
   const ipLimit = await checkAndIncrementRateLimit({

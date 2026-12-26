@@ -3,11 +3,110 @@
  * and Cloud Functions (`emailTemplates.js`).
  */
 
+const BUSINESS_TIMEZONE = 'America/Chicago';
+
+const CHICAGO_DATE_PARTS_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: BUSINESS_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 const MONTH_DAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   timeZone: 'UTC',
 });
+
+function formatIsoCalendarDate(year, month, day) {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function getObservedFixedHolidayKey(year, month, day) {
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  const dow = dt.getUTCDay();
+  if (dow === 6) {
+    dt.setUTCDate(dt.getUTCDate() - 1);
+  } else if (dow === 0) {
+    dt.setUTCDate(dt.getUTCDate() + 1);
+  }
+  return dt.toISOString().slice(0, 10);
+}
+
+function getNthWeekdayOfMonthKey(year, month, targetDow, nth) {
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const firstDow = first.getUTCDay();
+  const offset = (targetDow - firstDow + 7) % 7;
+  const day = 1 + offset + (nth - 1) * 7;
+  return formatIsoCalendarDate(year, month, day);
+}
+
+function getLastWeekdayOfMonthKey(year, month, targetDow) {
+  const last = new Date(Date.UTC(year, month, 0));
+  const lastDow = last.getUTCDay();
+  const offset = (lastDow - targetDow + 7) % 7;
+  const day = last.getUTCDate() - offset;
+  return formatIsoCalendarDate(year, month, day);
+}
+
+const holidaySetCache = new Map();
+
+/**
+ * Compute major US USPS/federal holidays (including observed weekdays) for a calendar year.
+ * Includes: New Year's Day, MLK Day, Presidents' Day, Memorial Day, Juneteenth,
+ * Independence Day, Labor Day, Veterans Day, Thanksgiving, and Christmas Day.
+ */
+export function getUsFederalHolidaysForYear(year) {
+  if (holidaySetCache.has(year)) {
+    return holidaySetCache.get(year);
+  }
+
+  const holidays = new Set([
+    // New Year's Day (include year+1 in case Jan 1 next year falls on Saturday -> Dec 31 of `year`)
+    getObservedFixedHolidayKey(year, 1, 1),
+    getObservedFixedHolidayKey(year + 1, 1, 1),
+    // MLK Day: 3rd Monday in January
+    getNthWeekdayOfMonthKey(year, 1, 1, 3),
+    // Presidents' Day: 3rd Monday in February
+    getNthWeekdayOfMonthKey(year, 2, 1, 3),
+    // Memorial Day: Last Monday in May
+    getLastWeekdayOfMonthKey(year, 5, 1),
+    // Juneteenth: June 19 (observed)
+    getObservedFixedHolidayKey(year, 6, 19),
+    // Independence Day: July 4 (observed)
+    getObservedFixedHolidayKey(year, 7, 4),
+    // Labor Day: 1st Monday in September
+    getNthWeekdayOfMonthKey(year, 9, 1, 1),
+    // Veterans Day: November 11 (observed)
+    getObservedFixedHolidayKey(year, 11, 11),
+    // Thanksgiving: 4th Thursday in November
+    getNthWeekdayOfMonthKey(year, 11, 4, 4),
+    // Christmas Day: December 25 (observed)
+    getObservedFixedHolidayKey(year, 12, 25),
+  ]);
+
+  holidaySetCache.set(year, holidays);
+  return holidays;
+}
+
+export function isUsFederalHoliday(utcCalendarDate) {
+  const key = utcCalendarDate.toISOString().slice(0, 10);
+  const year = utcCalendarDate.getUTCFullYear();
+  return getUsFederalHolidaysForYear(year).has(key);
+}
+
+function getChicagoCalendarDate(date) {
+  const parts = CHICAGO_DATE_PARTS_FORMATTER.formatToParts(date);
+  let year;
+  let month;
+  let day;
+  for (const part of parts) {
+    if (part.type === 'year') year = Number.parseInt(part.value, 10);
+    else if (part.type === 'month') month = Number.parseInt(part.value, 10);
+    else if (part.type === 'day') day = Number.parseInt(part.value, 10);
+  }
+  return new Date(Date.UTC(year, month - 1, day));
+}
 
 function normalizeDate(input) {
   if (input instanceof Date && !Number.isNaN(input.getTime())) {
@@ -31,19 +130,18 @@ function normalizeDate(input) {
 }
 
 /**
- * Add `businessDays` Mon–Fri days to `startDate` (in UTC calendar days), skipping Saturday & Sunday.
+ * Add `businessDays` Mon–Fri business days to `startDate` (using `America/Chicago` calendar dates),
+ * skipping weekends and major US USPS/federal holidays (including observed weekdays).
  */
 export function addBusinessDays(startDate, businessDays) {
   const base = normalizeDate(startDate);
-  const cursor = new Date(
-    Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate())
-  );
+  const cursor = getChicagoCalendarDate(base);
   let remaining = Math.max(0, Math.floor(Number(businessDays) || 0));
 
   while (remaining > 0) {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
     const dayOfWeek = cursor.getUTCDay();
-    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+    if (dayOfWeek !== 0 && dayOfWeek !== 6 && !isUsFederalHoliday(cursor)) {
       remaining -= 1;
     }
   }

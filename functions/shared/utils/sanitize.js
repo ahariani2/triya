@@ -15,6 +15,7 @@ const PHONE_REGEX = /(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}
 const QUERY_STRING_REGEX = /\?[^\s#"'`]+/g;
 
 const TRACKING_NUMBER_PATTERN = /^[A-Za-z0-9-]{5,64}$/;
+const ORDER_NUMBER_PATTERN = /^(?:\d{10}|TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7})$/;
 
 /**
  * HTML-escape untrusted user strings (`& < > " '`) before email or HTML rendering.
@@ -91,6 +92,18 @@ export function scrubSupportDiagnostics(diagnostics = {}) {
 
   if (typeof diagnostics.screenContext === 'string' && diagnostics.screenContext.trim()) {
     result.screenContext = scrubPiiText(diagnostics.screenContext).trim().slice(0, 120);
+  }
+
+  if (typeof diagnostics.supportTopic === 'string' && diagnostics.supportTopic.trim()) {
+    result.supportTopic = scrubPiiText(diagnostics.supportTopic).trim().slice(0, 80);
+  }
+
+  if (typeof diagnostics.orderNumber === 'string' && diagnostics.orderNumber.trim()) {
+    const trimmedOrder = diagnostics.orderNumber.trim();
+    const upperOrder = trimmedOrder.toUpperCase();
+    result.orderNumber = ORDER_NUMBER_PATTERN.test(upperOrder)
+      ? upperOrder.slice(0, 40)
+      : scrubPiiText(trimmedOrder).trim().slice(0, 40);
   }
 
   if (Array.isArray(diagnostics.recentErrors)) {

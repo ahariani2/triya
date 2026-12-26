@@ -23,12 +23,16 @@ export function sanitizeAnalyticsUrl(rawUrl) {
     const parsed = new URL(rawUrl, 'https://triyadesigns.com');
     parsed.searchParams.delete('session_id');
     parsed.searchParams.delete('email');
+    parsed.searchParams.delete('orderId');
+    parsed.searchParams.delete('orderNumber');
     if (isAbsolute) {
       return parsed.toString();
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
-    return rawUrl.replace(/([?&])session_id=[^&#]*/gi, '').replace(/\?$/, '');
+    return rawUrl
+      .replace(/([?&])(session_id|email|orderId|orderNumber)=[^&#]*/gi, '$1')
+      .replace(/[?&]+$/, '');
   }
 }
 

@@ -143,9 +143,10 @@ export function adaptProductDocForStorefront(doc) {
   };
 }
 
-function getCatalogApiUrl() {
-  const baseUrl = (import.meta.env?.VITE_FUNCTIONS_BASE_URL || '').trim();
-  if (baseUrl) {
+export function getCatalogApiUrl(env = import.meta.env) {
+  const useEmulators = env?.VITE_USE_EMULATORS === 'true';
+  const baseUrl = (env?.VITE_FUNCTIONS_BASE_URL || '').trim();
+  if (useEmulators && baseUrl) {
     return `${baseUrl.replace(/\/$/, '')}/getCatalog`;
   }
   return '/api/catalog';

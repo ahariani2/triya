@@ -59,6 +59,8 @@ function getCarrierTrackingUrl(carrier, trackingNumber) {
       return `https://www.fedex.com/fedextrack/?trknbr=${num}`;
     case 'DHL':
       return `https://www.dhl.com/us-en/home/tracking.html?tracking-id=${num}`;
+    case 'OTHER':
+      return null;
     case 'USPS':
     default:
       return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${num}`;
@@ -108,7 +110,7 @@ function getOrderStepTimestamps(order) {
   const events = Array.isArray(order.fulfillmentEvents) ? order.fulfillmentEvents : [];
   const findEventAt = (types) => {
     const match = events.find((ev) => types.includes(String(ev?.type || '').toUpperCase()));
-    return match?.at || null;
+    return match?.at || match?.timestamp || null;
   };
   return {
     placed: order.paidAt || order.createdAt || findEventAt(['PAID']),
@@ -570,21 +572,32 @@ function OrderLookupPrototype() {
                       )}
                     </div>
 
-                    <a
-                      href={
+                    {(() => {
+                      const resolvedTrackingUrl =
                         matchedOrder.trackingInfo.trackingUrl ||
                         getCarrierTrackingUrl(
                           matchedOrder.trackingInfo.carrier,
                           matchedOrder.trackingInfo.trackingNumber
-                        )
+                        );
+                      if (!resolvedTrackingUrl) {
+                        return (
+                          <span className="text-xs font-mono font-medium text-[#1B4332] whitespace-nowrap">
+                            Tracking #: {matchedOrder.trackingInfo.trackingNumber}
+                          </span>
+                        );
                       }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                    >
-                      <span>Track Package</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                      return (
+                        <a
+                          href={resolvedTrackingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-5 py-2.5 rounded-full bg-[#B8725C] hover:bg-[#AA6767] text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        >
+                          <span>Track Package</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -630,14 +643,16 @@ function OrderLookupPrototype() {
                     <p className="text-[11px] font-semibold uppercase tracking-widest text-[#3B2A22] flex items-center gap-1.5 mb-2">
                       <MapPin className="w-3.5 h-3.5 text-[#B8725C]" /> Shipping Destination
                     </p>
-                    {matchedOrder.customerName && (
+                    {matchedOrder.customerName && !matchedOrder.isGift && !matchedOrder.gift && (
                       <p className="text-xs font-semibold text-[#2B201D]">
                         {matchedOrder.customerName.split(' ')[0]}
                       </p>
                     )}
                     <p className="text-xs text-[#2B201D]/75 mt-1 leading-relaxed">
-                      {matchedOrder.destinationSummary ||
-                        `${matchedOrder.shippingAddress?.city || ''}, ${matchedOrder.shippingAddress?.state || ''}`}
+                      {matchedOrder.isGift || matchedOrder.gift
+                        ? matchedOrder.destinationSummary || 'Gift recipient (hidden for privacy)'
+                        : matchedOrder.destinationSummary ||
+                          `${matchedOrder.shippingAddress?.city || ''}, ${matchedOrder.shippingAddress?.state || ''}`}
                     </p>
                     <p className="text-[11px] text-[#2B201D]/55 mt-1.5">
                       Full street address hidden for your privacy.

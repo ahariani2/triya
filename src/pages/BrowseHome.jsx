@@ -113,7 +113,7 @@ function BrowseHome() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const touchStartXRef = useRef(null);
+  const touchStartRef = useRef(null);
   const [personalizationNote, setPersonalizationNote] = useState('');
   const [modalQty, setModalQty] = useState(1);
 
@@ -141,6 +141,7 @@ function BrowseHome() {
 
   useEffect(() => {
     if (searchParams.get('bag') === '1') {
+      setIsCartOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete('bag');
       setSearchParams(next, { replace: true });
@@ -340,20 +341,28 @@ function BrowseHome() {
   };
 
   const handleGalleryTouchStart = (e) => {
-    const x = e.touches?.[0]?.clientX ?? e.changedTouches?.[0]?.clientX ?? null;
-    touchStartXRef.current = x;
+    const touch = e.touches?.[0] ?? e.changedTouches?.[0] ?? null;
+    if (!touch) {
+      touchStartRef.current = null;
+      return;
+    }
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY ?? 0,
+    };
   };
 
   const handleGalleryTouchEnd = (e) => {
-    if (touchStartXRef.current === null || modalImages.length <= 1) return;
-    const endX = e.changedTouches?.[0]?.clientX ?? null;
-    if (endX === null) {
-      touchStartXRef.current = null;
+    if (!touchStartRef.current || modalImages.length <= 1) return;
+    const touch = e.changedTouches?.[0] ?? null;
+    if (!touch || typeof touch.clientX !== 'number') {
+      touchStartRef.current = null;
       return;
     }
-    const deltaX = endX - touchStartXRef.current;
-    touchStartXRef.current = null;
-    if (Math.abs(deltaX) >= 40) {
+    const deltaX = touch.clientX - touchStartRef.current.x;
+    const deltaY = (touch.clientY ?? touchStartRef.current.y) - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(deltaX) >= 40 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
       if (deltaX < 0) {
         handleNextImage();
       } else {
@@ -942,7 +951,7 @@ function BrowseHome() {
                     data-testid="product-modal-gallery"
                   >
                     <img
-                      key={activeModalImageUrl}
+                      key={activeModalImage?.id || activeImageIndex}
                       src={activeModalImageUrl}
                       alt={
                         activeModalImage?.alt &&

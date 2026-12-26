@@ -199,6 +199,7 @@ export async function handleCreateCheckoutSession({
       unitPriceCents: variant.priceCents,
       lineTotalCents,
       isFinalSale: product.compliance.isFinalSale,
+      fulfillmentMode: variant.fulfillment.mode,
     });
 
     stripeLineItems.push({

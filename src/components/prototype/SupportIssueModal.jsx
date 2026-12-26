@@ -99,7 +99,7 @@ function SupportIssueModal({
       screenContext: contextArea,
       ...(selectedTopicId ? { supportTopic: selectedTopicId } : {}),
       ...(trimmedOrder ? { orderNumber: trimmedOrder } : {}),
-      route: window.location.hash || window.location.pathname,
+      route: window.location.pathname,
       timestamp: new Date().toISOString(),
       viewport: `${window.innerWidth}x${window.innerHeight}`,
       userAgent: navigator.userAgent,

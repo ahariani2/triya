@@ -35,6 +35,7 @@ export const OrderLineItemSnapshotSchema = z
     unitPriceCents: z.number().int().positive(),
     lineTotalCents: z.number().int().positive(),
     isFinalSale: z.boolean(),
+    fulfillmentMode: z.enum(['IN_STOCK', 'MADE_TO_ORDER']).optional(),
   })
   .strict()
   .refine((item) => item.lineTotalCents === item.unitPriceCents * item.quantity, {
@@ -177,6 +178,8 @@ export const SupportDiagnosticsSchema = z
   .object({
     route: z.string().trim().max(240).optional(),
     screenContext: z.string().trim().max(120).optional(),
+    supportTopic: z.string().trim().max(80).optional(),
+    orderNumber: z.string().trim().max(40).optional(),
     recentErrors: z.array(z.string().max(500)).max(20).optional(),
     userAgent: z.string().trim().max(300).optional(),
     viewport: z.string().trim().max(40).optional(),

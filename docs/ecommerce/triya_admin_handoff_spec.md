@@ -124,7 +124,13 @@ Executes a DSAR / privacy deletion request: scrubs PII across `customers/{emailH
 
 ---
 
-## 5. Verification Checklist for Remote Agent PR
+## 5. Firestore Read-Cost Optimization (Delta Sync + Local Cache)
+To keep `triya-admin` Firestore reads minimal even when Trisha opens the app dozens of times a day:
+- Initialize Firestore with persistent IndexedDB local cache (`initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })`).
+- Persist `lastSyncedAt` per collection (`orders`, `products`, `customers`, `support_tickets`, `quotes`) in `localStorage`.
+- On startup, hydrate UI immediately from local cache (0 Firestore reads), then attach a delta query (`where('updatedAt', '>', lastSyncedAt)`, capped with `limit(50)`) so Firestore **only bills reads for documents created or modified since the last read**.
+
+## 6. Verification Checklist for Remote Agent PR
 - `npm test` (unit tests for order filtering, gift packing slip price-hiding, CSV formula-escaping, and API client auth headers)
 - `npm run lint` (0 errors)
 - `npm run build` (0 errors)
