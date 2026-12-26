@@ -41,6 +41,10 @@
     ],
     "rewrites": [
       {
+        "source": "/api/catalog",
+        "function": "getCatalog"
+      },
+      {
         "source": "/api/createCheckoutSession",
         "function": "createCheckoutSession"
       },

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, AlertCircle, Package, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Clock, AlertCircle, Package, ArrowRight, Truck } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
 import { formatCents } from '../data/prototypeCatalog';
 import { clearCart, getOrders } from '../utils/prototypeStore';
 import { getOrderSummary, isLiveBackendEnabled } from '../services/ecommerceApi';
+import { computeEstimatedDeliveryRange } from '../../shared/utils/deliveryEstimate.js';
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 8; // ~15s max polling window (TDD §6 #5)
@@ -209,6 +210,22 @@ function OrderSuccess({ fetchSummary = defaultFetchSummary, pollIntervalMs = POL
                     ? 'Shipping to Gift recipient (hidden for privacy)'
                     : `Shipping to ${state.receipt.shippingCity}, ${state.receipt.shippingState}`}
                 </p>
+                {(() => {
+                  const estimate = computeEstimatedDeliveryRange({
+                    items: state.receipt.items,
+                    shippingTier: state.receipt.shippingTier || 'STANDARD',
+                    orderDate: state.receipt.paidAt || state.receipt.createdAt || new Date(),
+                  });
+                  return (
+                    <div
+                      data-testid="estimated-delivery-banner"
+                      className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-1.5 rounded-full bg-[#E8F3EC] text-[#1B4332] border border-[#B7D7C2] text-xs font-semibold"
+                    >
+                      <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{estimate.label}</span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="p-6 sm:p-8 space-y-6">

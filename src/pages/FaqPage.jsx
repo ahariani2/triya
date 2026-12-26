@@ -25,7 +25,12 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do I check my order status?',
-    a: 'Visit our Order Lookup page with your order number (e.g., TR-26-XXXXXX) and the email address used at checkout.',
+    a: 'Visit our Order Lookup page with your 10-digit order number (e.g., 2648192045 — legacy TR-26-XXXXXX codes are also supported) and the email address used at checkout.',
+  },
+  {
+    id: 'nonprofit-tax-exempt',
+    q: 'Do you offer Nonprofit (501(c)(3)) Tax Exemption?',
+    a: 'Yes! Out-of-state (non-Texas) nonprofits already pay $0 sales tax automatically at checkout. Texas-based 501(c)(3) organizations can email a completed Texas Sales and Use Tax Exemption Certification (TX Form 01-339) to support@triyadesigns.com before ordering for a tax-exempt invoice, or right after checkout for a prompt sales tax refund.',
   },
   {
     q: 'Are confetti and decals safe for small children?',

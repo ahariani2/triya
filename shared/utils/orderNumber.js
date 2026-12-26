@@ -1,36 +1,31 @@
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 
 /**
- * Crockford Base32 alphabet (32 unambiguous uppercase symbols; excludes I, L, O, U).
+ * Legacy Crockford Base32 alphabet retained for backwards-compatible validation.
  */
 export const CROCKFORD_BASE32_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-const ORDER_NUMBER_PATTERN = /^TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7}$/;
+export const NUMERIC_ORDER_NUMBER_PATTERN = /^\d{10}$/;
+export const LEGACY_ORDER_NUMBER_PATTERN = /^TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7}$/;
+export const ORDER_NUMBER_PATTERN = /^(?:\d{10}|TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7})$/;
 
 /**
- * Generate a random, un-enumerable display order number (`TR-YY-XXXXXX`).
- * Uses `crypto.randomBytes` with uniform 5-bit masking (32 symbols = exact power of 2, zero modulo bias).
+ * Generate a clean 10-digit all-numeric display order number (`YY` + 8 cryptographically random digits,
+ * e.g. `2648192045`). Uses `crypto.randomInt` (rejection-sampled, zero modulo bias).
  */
-export function generateOrderNumber({ year = new Date().getUTCFullYear(), length = 6 } = {}) {
+export function generateOrderNumber({ year = new Date().getUTCFullYear() } = {}) {
   if (!Number.isInteger(year) || year < 2000 || year > 2099) {
     throw new RangeError('year must be an integer between 2000 and 2099');
   }
-  if (!Number.isInteger(length) || length < 6 || length > 7) {
-    throw new RangeError('length must be 6 or 7');
-  }
 
   const yy = String(year % 100).padStart(2, '0');
-  const bytes = randomBytes(length);
-  let suffix = '';
-  for (let i = 0; i < length; i += 1) {
-    // 0x1f = 31 -> uniform index into 32-char Crockford Base32 alphabet
-    suffix += CROCKFORD_BASE32_ALPHABET[bytes[i] & 0x1f];
-  }
-  return `TR-${yy}-${suffix}`;
+  const randomDigits = String(randomInt(0, 100_000_000)).padStart(8, '0');
+  return `${yy}${randomDigits}`;
 }
 
 /**
- * Validate whether a string matches the Crockford Base32 `TR-YY-XXXXXX` format.
+ * Validate whether a string matches either the 10-digit numeric order ID format
+ * (`2648192045`) or the legacy Crockford Base32 `TR-YY-XXXXXX` format.
  */
 export function isValidOrderNumber(value) {
   return typeof value === 'string' && ORDER_NUMBER_PATTERN.test(value);

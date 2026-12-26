@@ -241,7 +241,7 @@ describe('Milestone 2 Checkout, Webhook & Receipt Pipeline (Firestore Emulator)'
     });
     expect(wh1.statusCode).toBe(200);
     expect(wh1.body.handled).toBe(true);
-    expect(wh1.body.orderNumber).toMatch(/^TR-26-[0-9A-HJKMNP-TV-Z]{6}$/);
+    expect(wh1.body.orderNumber).toMatch(/^26\d{8}$/);
     expect(wh1.body.needsInventoryReview).toBe(false);
 
     // Replay same event -> duplicate no-op, stock NOT decremented twice

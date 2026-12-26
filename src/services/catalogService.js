@@ -3,6 +3,7 @@ import { db } from '../firebase';
 import { ProductDocSchema } from '../../shared/schemas/product.js';
 import { ListingFormat } from '../../shared/schemas/enums.js';
 import { SEED_CATALOG_PRODUCTS } from '../../shared/data/seedCatalog.js';
+import { isLiveBackendEnabled } from './ecommerceApi';
 
 /**
  * Validate a list of raw product docs through TDD v2.1 `ProductDocSchema`.
@@ -92,10 +93,25 @@ export function adaptProductDocForStorefront(doc) {
         priceCents: v.priceCents,
         priceDeltaCents: v.priceCents - minPriceCents,
         swatchColor: v.swatchColor,
+        mediaId: v.mediaId || null,
         imageUrl: v.mediaId ? mediaById.get(v.mediaId)?.url : primaryMedia?.url,
         unitQuantity: v.unitQuantity,
         fulfillment: v.fulfillment,
       }));
+
+  const images = (doc.media || []).map((m) => ({
+    id: m.id,
+    url: m.url,
+    alt: m.alt,
+    isPrimary: Boolean(m.isPrimary),
+  }));
+
+  const directCheckoutEnabled = Boolean(doc.directCheckout && activeVariants.length > 0);
+  const displayPriceCents =
+    typeof doc.displayPriceCents === 'number' && doc.displayPriceCents > 0
+      ? doc.displayPriceCents
+      : null;
+  const isDigitalOnly = !directCheckoutEnabled && Boolean(digitalCompanionListing);
 
   return {
     sku: doc.sku,
@@ -103,10 +119,13 @@ export function adaptProductDocForStorefront(doc) {
     title: doc.title,
     subtitle: doc.subtitle,
     imageUrl: primaryMedia?.url || '',
+    images,
     badge: doc.badge || (digitalCompanionListing && !doc.directCheckout ? 'Digital Download' : null),
     tags: doc.tags,
-    priceCents: minPriceCents,
-    directCheckoutEnabled: Boolean(doc.directCheckout && activeVariants.length > 0),
+    priceCents: directCheckoutEnabled ? minPriceCents : displayPriceCents || 0,
+    displayPriceCents,
+    isDigitalOnly,
+    directCheckoutEnabled,
     inventoryType,
     stockCount,
     leadTimeText,
@@ -124,11 +143,47 @@ export function adaptProductDocForStorefront(doc) {
   };
 }
 
+function getCatalogApiUrl() {
+  const baseUrl = (import.meta.env?.VITE_FUNCTIONS_BASE_URL || '').trim();
+  if (baseUrl) {
+    return `${baseUrl.replace(/\/$/, '')}/getCatalog`;
+  }
+  return '/api/catalog';
+}
+
 /**
- * Fetch active products from Firestore `products` collection validated through `ProductDocSchema`.
- * Falls back cleanly to validated local catalog when Firestore is unconfigured, offline, or empty.
+ * Fetch active products from CDN-cached `/api/catalog` when live backend is enabled,
+ * falling back cleanly to Firestore `products` collection and then validated local catalog.
  */
-export async function fetchActiveCatalog({ firestoreDb = db } = {}) {
+export async function fetchActiveCatalog({
+  firestoreDb = db,
+  useLiveApi = isLiveBackendEnabled(),
+  fetchImpl = typeof fetch === 'function' ? fetch : null,
+} = {}) {
+  if (useLiveApi && fetchImpl) {
+    try {
+      const res = await fetchImpl(getCatalogApiUrl(), {
+        headers: { Accept: 'application/json' },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const rawList = Array.isArray(data?.products) ? data.products : [];
+        const validated = validateCatalogProducts(rawList);
+        if (validated.length > 0) {
+          return {
+            source: 'api_catalog',
+            products: validated,
+          };
+        }
+      }
+    } catch (error) {
+      console.warn(
+        '[catalogService] /api/catalog fetch failed, falling back:',
+        error?.message || error
+      );
+    }
+  }
+
   if (!firestoreDb) {
     return {
       source: 'fallback',

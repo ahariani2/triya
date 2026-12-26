@@ -11,9 +11,17 @@ import {
   SupportTicketStatusSchema,
 } from './enums.js';
 
-const ORDER_NUMBER_REGEX = /^TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7}$/;
+const ORDER_NUMBER_REGEX = /^(?:\d{10}|TR-\d{2}-[0-9A-HJKMNP-TV-Z]{6,7})$/;
 const US_STATE_REGEX = /^[A-Z]{2}$/;
 const US_POSTAL_REGEX = /^\d{5}(-\d{4})?$/;
+
+export const OrderNumberSchema = z
+  .string()
+  .trim()
+  .regex(
+    ORDER_NUMBER_REGEX,
+    'Expected 10-digit order number (e.g. 2648192045) or legacy TR-26-XXXXXX format'
+  );
 
 export const OrderLineItemSnapshotSchema = z
   .object({
@@ -113,10 +121,7 @@ export const FulfillmentEventSchema = z
 export const OrderDocSchema = z
   .object({
     orderId: z.string().trim().min(1).max(120),
-    orderNumber: z
-      .string()
-      .trim()
-      .regex(ORDER_NUMBER_REGEX, 'Expected Crockford Base32 order number (e.g. TR-26-K7M9P2)'),
+    orderNumber: OrderNumberSchema,
     paymentStatus: PaymentStatusSchema,
     fulfillmentStatus: FulfillmentStatusSchema,
 

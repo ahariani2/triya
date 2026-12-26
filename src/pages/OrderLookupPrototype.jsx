@@ -5,6 +5,7 @@ import {
   Package,
   Truck,
   CheckCircle2,
+  Check,
   Clock,
   MapPin,
   ExternalLink,
@@ -29,7 +30,7 @@ import {
 
 const PROGRESS_STEPS = [
   { key: 'placed', label: 'Order Placed', icon: Clock },
-  { key: 'processing', label: 'Packing', icon: Package },
+  { key: 'processing', label: 'In Production', icon: Package },
   { key: 'shipped', label: 'Shipped', icon: Truck },
   { key: 'delivered', label: 'Delivered', icon: CheckCircle2 },
 ];
@@ -64,10 +65,22 @@ function getCarrierTrackingUrl(carrier, trackingNumber) {
   }
 }
 
+function normalizeTimestampValue(val) {
+  if (!val) return null;
+  if (typeof val === 'number') return new Date(val);
+  if (typeof val === 'string') return new Date(val);
+  if (typeof val?.toDate === 'function') return val.toDate();
+  if (typeof val?._seconds === 'number') return new Date(val._seconds * 1000);
+  if (typeof val?.seconds === 'number') return new Date(val.seconds * 1000);
+  return null;
+}
+
 function formatDate(isoString) {
   if (!isoString) return '';
   try {
-    return new Date(isoString).toLocaleString('en-US', {
+    const dt = normalizeTimestampValue(isoString);
+    if (!dt || Number.isNaN(dt.getTime())) return String(isoString);
+    return dt.toLocaleString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -75,8 +88,34 @@ function formatDate(isoString) {
       minute: '2-digit',
     });
   } catch {
-    return isoString;
+    return String(isoString);
   }
+}
+
+function formatShortTimestamp(rawVal) {
+  const dt = normalizeTimestampValue(rawVal);
+  if (!dt || Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function getOrderStepTimestamps(order) {
+  if (!order) return {};
+  const events = Array.isArray(order.fulfillmentEvents) ? order.fulfillmentEvents : [];
+  const findEventAt = (types) => {
+    const match = events.find((ev) => types.includes(String(ev?.type || '').toUpperCase()));
+    return match?.at || null;
+  };
+  return {
+    placed: order.paidAt || order.createdAt || findEventAt(['PAID']),
+    processing: order.packedAt || findEventAt(['PACKED']),
+    shipped: order.trackingInfo?.shippedAt || order.shippedAt || findEventAt(['SHIPPED']),
+    delivered: order.trackingInfo?.deliveredAt || order.deliveredAt || findEventAt(['DELIVERED']),
+  };
 }
 
 function mapApiFulfillmentStatus(status) {
@@ -104,6 +143,11 @@ function normalizeLiveLookupOrder(apiOrder) {
     orderId: apiOrder.orderNumber,
     paymentStatus: (apiOrder.paymentStatus || 'PAID').toLowerCase(),
     fulfillmentStatus: mapApiFulfillmentStatus(apiOrder.fulfillmentStatus),
+    createdAt: apiOrder.createdAt || null,
+    paidAt: apiOrder.paidAt || null,
+    fulfillmentEvents: Array.isArray(apiOrder.fulfillmentEvents)
+      ? apiOrder.fulfillmentEvents
+      : [],
     isGift: Boolean(apiOrder.isGift),
     destinationSummary: apiOrder.destinationSummary || '',
     trackingInfo: latestShipment
@@ -111,6 +155,8 @@ function normalizeLiveLookupOrder(apiOrder) {
           carrier: latestShipment.carrier,
           trackingNumber: latestShipment.trackingNumber,
           trackingUrl: latestShipment.trackingUrl,
+          shippedAt: latestShipment.shippedAt || null,
+          deliveredAt: latestShipment.deliveredAt || null,
         }
       : null,
     items: (apiOrder.items || []).map((item, idx) => ({
@@ -231,6 +277,10 @@ function OrderLookupPrototype() {
   const activeStepIndex = matchedOrder
     ? getStepIndex(matchedOrder.fulfillmentStatus)
     : 0;
+  const stepTimestamps = useMemo(
+    () => getOrderStepTimestamps(matchedOrder),
+    [matchedOrder]
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-[#FDFBF9] text-[#2B201D]">
@@ -251,7 +301,7 @@ function OrderLookupPrototype() {
               Track Your Order
             </h1>
             <p className="text-xs sm:text-sm text-[#2B201D]/75 max-w-lg mx-auto leading-relaxed">
-              Enter your order number and email address to see packing progress and shipping updates.
+              Enter your order number and email address to see production progress and shipping updates.
             </p>
           </div>
 
@@ -272,7 +322,7 @@ function OrderLookupPrototype() {
                   id="lookup-order-id"
                   type="text"
                   required
-                  placeholder="e.g., ord_TR260415B"
+                  placeholder="e.g., 2648192045 or TR-26-XXXXXX"
                   value={orderIdInput}
                   onChange={(e) => setOrderIdInput(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl bg-[#FDFBF9] border border-[#E9DEC4] text-xs font-mono text-[#2B201D] focus:outline-none focus:border-[#B8725C]"
@@ -342,7 +392,7 @@ function OrderLookupPrototype() {
                 We couldn&apos;t find a matching order
               </h2>
               <p className="text-xs text-[#2B201D]/70 max-w-md mx-auto leading-relaxed">
-                Double-check your order number (for example <span className="font-mono">ord_TR260415B</span>) and the email address used at checkout.
+                Double-check your order number (for example <span className="font-mono">2648192045</span> or <span className="font-mono">TR-26-XXXXXX</span>) and the email address used at checkout.
               </p>
               <button
                 type="button"
@@ -402,42 +452,101 @@ function OrderLookupPrototype() {
               </div>
 
               <div className="p-6 sm:p-8 space-y-8">
-                {/* 4-Step Progress Tracker */}
+                {/* Connected Order Status Timeline / Stepper */}
                 {matchedOrder.paymentStatus === 'refunded' ||
                 matchedOrder.fulfillmentStatus === 'cancelled' ? (
                   <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
                     This order was cancelled and refunded. Please reach out if you have any questions.
                   </div>
                 ) : (
-                  <div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div
+                    data-testid="order-status-timeline"
+                    className="rounded-2xl bg-[#FDFBF9] border border-[#E9DEC4] p-5 sm:p-6"
+                  >
+                    <ol
+                      aria-label="Order fulfillment progress"
+                      className="flex flex-col sm:flex-row sm:items-start justify-between gap-0"
+                    >
                       {PROGRESS_STEPS.map((step, idx) => {
                         const StepIcon = step.icon;
-                        const isCompleted = idx <= activeStepIndex;
-                        const isCurrent = idx === activeStepIndex;
+                        const isLast = idx === PROGRESS_STEPS.length - 1;
+                        const isFinalDelivered = activeStepIndex === PROGRESS_STEPS.length - 1;
+                        const isCompleted =
+                          idx < activeStepIndex || (isFinalDelivered && idx === activeStepIndex);
+                        const isActive = !isFinalDelivered && idx === activeStepIndex;
+                        const isConnectorCompleted = idx < activeStepIndex;
+                        const timestampLabel = formatShortTimestamp(stepTimestamps[step.key]);
 
                         return (
-                          <div
+                          <li
                             key={step.key}
-                            className={`p-3.5 rounded-2xl border transition-colors ${
-                              isCurrent
-                                ? 'bg-[#F5EFE6] border-[#B8725C] text-[#3B2A22]'
-                                : isCompleted
-                                ? 'bg-[#E8F3EC]/70 border-[#B7D7C2] text-[#1B4332]'
-                                : 'bg-[#FDFBF9] border-[#E9DEC4] text-[#2B201D]/45'
-                            }`}
+                            aria-current={isActive ? 'step' : undefined}
+                            className="relative flex sm:flex-col sm:items-center flex-1 pb-6 last:pb-0 sm:pb-0"
                           >
-                            <div className="flex items-center justify-between mb-2">
-                              <StepIcon className="w-4 h-4" />
-                              <span className="text-[10px] font-bold uppercase tracking-wider">
-                                Step {idx + 1}
-                              </span>
+                            {/* Mobile vertical connector line */}
+                            {!isLast && (
+                              <span
+                                aria-hidden="true"
+                                className={`sm:hidden absolute left-4 top-8 -bottom-0 w-0.5 -translate-x-1/2 ${
+                                  isConnectorCompleted ? 'bg-[#1B4332]' : 'bg-[#E9DEC4]'
+                                }`}
+                              />
+                            )}
+
+                            {/* Desktop horizontal connector line */}
+                            {!isLast && (
+                              <span
+                                aria-hidden="true"
+                                className={`hidden sm:block absolute top-4 left-[calc(50%+18px)] right-[calc(-50%+18px)] h-0.5 ${
+                                  isConnectorCompleted ? 'bg-[#1B4332]' : 'bg-[#E9DEC4]'
+                                }`}
+                              />
+                            )}
+
+                            {/* Step node circle */}
+                            <div
+                              className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 border-2 transition-colors ${
+                                isCompleted
+                                  ? 'bg-[#1B4332] border-[#1B4332] text-white'
+                                  : isActive
+                                    ? 'bg-[#B8725C] border-[#B8725C] text-white ring-4 ring-[#B8725C]/20'
+                                    : 'bg-white border-[#E9DEC4] text-[#2B201D]/40'
+                              }`}
+                            >
+                              {isCompleted ? (
+                                <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                              ) : (
+                                <StepIcon className="w-4 h-4" aria-hidden="true" />
+                              )}
                             </div>
-                            <p className="text-xs font-semibold">{step.label}</p>
-                          </div>
+
+                            {/* Step label & timestamp */}
+                            <div className="ml-3.5 sm:ml-0 sm:mt-3 sm:text-center min-w-0">
+                              <p
+                                className={`text-xs font-semibold leading-tight ${
+                                  isCompleted
+                                    ? 'text-[#1B4332]'
+                                    : isActive
+                                      ? 'text-[#9A533E]'
+                                      : 'text-[#2B201D]/45'
+                                }`}
+                              >
+                                {step.label}
+                              </p>
+                              <p className="text-[11px] text-[#2B201D]/60 mt-0.5">
+                                {timestampLabel
+                                  ? timestampLabel
+                                  : isActive
+                                    ? 'In progress'
+                                    : isCompleted
+                                      ? 'Completed'
+                                      : 'Pending'}
+                              </p>
+                            </div>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ol>
                   </div>
                 )}
 

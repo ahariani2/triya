@@ -196,6 +196,36 @@ function sendJsonError(res, err) {
   });
 }
 
+const ADMIN_CORS_ORIGINS = [
+  'https://admin.triyadesigns.com',
+  /^https:\/\/triya-designs.*\.web\.app$/,
+  /^http:\/\/localhost:\d+$/,
+];
+
+exports.getCatalog = onRequest(
+  { maxInstances: 10 },
+  async (req, res) => {
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      const { handleGetCatalog } = await import('./ecommerce/getCatalog.js');
+      const result = await handleGetCatalog({
+        db: getStorefrontDb(),
+      });
+      if (result.headers) {
+        for (const [k, v] of Object.entries(result.headers)) {
+          res.setHeader(k, v);
+        }
+      }
+      res.status(result.statusCode).json(result.body);
+    } catch (err) {
+      sendJsonError(res, err);
+    }
+  }
+);
+
 exports.createCheckoutSession = onRequest(
   { secrets: [STRIPE_SECRET_KEY], maxInstances: 10 },
   async (req, res) => {
@@ -221,6 +251,7 @@ exports.createCheckoutSession = onRequest(
 exports.stripeWebhook = onRequest(
   {
     secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY, CRM_HMAC_PEPPER],
+    maxInstances: 10,
   },
   async (req, res) => {
     if (req.method !== 'POST') {
@@ -246,7 +277,7 @@ exports.stripeWebhook = onRequest(
   }
 );
 
-exports.getOrderSummary = onRequest(async (req, res) => {
+exports.getOrderSummary = onRequest({ maxInstances: 10 }, async (req, res) => {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -269,7 +300,7 @@ exports.getOrderSummary = onRequest(async (req, res) => {
   }
 });
 
-exports.lookupOrder = onRequest(async (req, res) => {
+exports.lookupOrder = onRequest({ maxInstances: 10 }, async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -288,7 +319,7 @@ exports.lookupOrder = onRequest(async (req, res) => {
 });
 
 exports.submitSupportIssue = onRequest(
-  { secrets: [RESEND_API_KEY] },
+  { secrets: [RESEND_API_KEY], maxInstances: 10 },
   async (req, res) => {
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
@@ -310,7 +341,7 @@ exports.submitSupportIssue = onRequest(
   }
 );
 
-exports.ogMetaRenderer = onRequest(async (req, res) => {
+exports.ogMetaRenderer = onRequest({ maxInstances: 10 }, async (req, res) => {
   if (req.method !== 'GET') {
     res.status(405).send('Method not allowed');
     return;
@@ -365,7 +396,7 @@ exports.onOrderCreated = onDocumentCreated(
 );
 
 exports.adminUpdateFulfillment = onRequest(
-  { secrets: [RESEND_API_KEY] },
+  { secrets: [RESEND_API_KEY], cors: ADMIN_CORS_ORIGINS, maxInstances: 10 },
   async (req, res) => {
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
@@ -389,7 +420,7 @@ exports.adminUpdateFulfillment = onRequest(
 );
 
 exports.adminIssueRefund = onRequest(
-  { secrets: [STRIPE_SECRET_KEY] },
+  { secrets: [STRIPE_SECRET_KEY], cors: ADMIN_CORS_ORIGINS, maxInstances: 10 },
   async (req, res) => {
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
@@ -412,7 +443,7 @@ exports.adminIssueRefund = onRequest(
 );
 
 exports.adminAnonymizeCustomer = onRequest(
-  { secrets: [CRM_HMAC_PEPPER] },
+  { secrets: [CRM_HMAC_PEPPER], cors: ADMIN_CORS_ORIGINS, maxInstances: 10 },
   async (req, res) => {
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
