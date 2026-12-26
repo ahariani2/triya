@@ -26,6 +26,7 @@ import {
   isLiveBackendEnabled,
   lookupOrder,
 } from '../services/ecommerceApi';
+import { trackTelemetry } from '../utils/telemetry';
 
 const PROGRESS_STEPS = [
   { key: 'placed', label: 'Order Placed', icon: Clock },
@@ -171,16 +172,20 @@ function OrderLookupPrototype() {
         if (cancelled) return;
         if (res.statusCode === 200 && res.body?.orderNumber) {
           setLiveOrder(normalizeLiveLookupOrder(res.body));
+          trackTelemetry('order_lookup', { outcome: 'found' });
         } else if (res.statusCode === 404) {
           setLiveOrder(null);
+          trackTelemetry('order_lookup', { outcome: 'not_found' });
         } else {
           setLiveOrder(null);
           setLookupError(res.body?.error || 'Unable to look up order right now.');
+          trackTelemetry('order_lookup', { outcome: 'error' });
         }
       } catch {
         if (!cancelled) {
           setLiveOrder(null);
           setLookupError('Unable to reach order lookup service. Please try again.');
+          trackTelemetry('order_lookup', { outcome: 'error' });
         }
       } finally {
         if (!cancelled) {
@@ -212,9 +217,15 @@ function OrderLookupPrototype() {
     e.preventDefault();
     setHasSearched(true);
     setLookupError('');
+    const trimmedOrderId = orderIdInput.trim();
+    const trimmedEmail = emailInput.trim();
+    if (!liveBackendEnabled) {
+      const localMatch = findOrderForLookup(trimmedOrderId, trimmedEmail);
+      trackTelemetry('order_lookup', { outcome: localMatch ? 'found' : 'not_found' });
+    }
     setLookupQuery({
-      orderId: orderIdInput.trim(),
-      email: emailInput.trim(),
+      orderId: trimmedOrderId,
+      email: trimmedEmail,
     });
   };
 

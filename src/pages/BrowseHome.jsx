@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -39,6 +39,7 @@ import {
   calculateCartTotals,
 } from '../utils/prototypeStore';
 import { trackEvent } from '../utils/analytics';
+import { trackTelemetry } from '../utils/telemetry';
 import {
   createCheckoutSession,
   isLiveBackendEnabled,
@@ -102,6 +103,9 @@ function BrowseHome() {
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [personalizationNote, setPersonalizationNote] = useState('');
   const [modalQty, setModalQty] = useState(1);
+
+  const seenImpressionsRef = useRef(new Set());
+  const modalTouchStartXRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -177,6 +181,32 @@ function BrowseHome() {
 
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
 
+  useEffect(() => {
+    filteredProducts.forEach((product) => {
+      if (product?.sku && !seenImpressionsRef.current.has(product.sku)) {
+        seenImpressionsRef.current.add(product.sku);
+        trackTelemetry('product_impression', { sku: product.sku });
+      }
+    });
+  }, [filteredProducts]);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) return undefined;
+    const timer = setTimeout(() => {
+      trackTelemetry('search_query', { query: trimmed });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const openCartDrawer = () => {
+    setIsCartOpen(true);
+    trackTelemetry('cart_open', {
+      itemCount: totals.itemCount,
+      valueCents: totals.subtotalCents,
+    });
+  };
+
   const freeShippingProgressPct = Math.min(
     100,
     Math.round((totals.subtotalCents / FREE_SHIPPING_THRESHOLD_CENTS) * 100)
@@ -199,6 +229,8 @@ function BrowseHome() {
       price: product.priceCents / 100,
       item_category: (product.tags || []).join(', '),
     });
+    trackTelemetry('product_click', { sku: product.sku });
+    trackTelemetry('modal_open', { sku: product.sku });
   };
 
   const handleQuickAddToBag = (product) => {
@@ -208,6 +240,7 @@ function BrowseHome() {
     }
     const defaultVariantId =
       product.variants && product.variants.length > 0 ? product.variants[0].id : null;
+    const unitPriceCents = getProductUnitPriceCents(product, defaultVariantId);
     addToCart({
       sku: product.sku,
       variantId: defaultVariantId,
@@ -217,8 +250,14 @@ function BrowseHome() {
     trackEvent('add_to_cart', {
       item_id: product.sku,
       item_name: product.title,
-      price: getProductUnitPriceCents(product, defaultVariantId) / 100,
+      price: unitPriceCents / 100,
       quantity: 1,
+    });
+    trackTelemetry('add_to_cart', {
+      sku: product.sku,
+      ...(defaultVariantId ? { variantId: defaultVariantId } : {}),
+      qty: 1,
+      valueCents: unitPriceCents,
     });
     setRecentlyAddedSku(product.sku);
     setTimeout(() => {
@@ -236,6 +275,7 @@ function BrowseHome() {
     if (selectedProduct.personalizationRequired && personalizationNote.trim().length === 0) {
       return;
     }
+    const unitPriceCents = getProductUnitPriceCents(selectedProduct, selectedVariantId);
     addToCart({
       sku: selectedProduct.sku,
       variantId: selectedVariantId,
@@ -245,8 +285,14 @@ function BrowseHome() {
     trackEvent('add_to_cart', {
       item_id: selectedProduct.sku,
       item_name: selectedProduct.title,
-      price: getProductUnitPriceCents(selectedProduct, selectedVariantId) / 100,
+      price: unitPriceCents / 100,
       quantity: modalQty,
+    });
+    trackTelemetry('add_to_cart', {
+      sku: selectedProduct.sku,
+      ...(selectedVariantId ? { variantId: selectedVariantId } : {}),
+      qty: modalQty,
+      valueCents: unitPriceCents * modalQty,
     });
     setSelectedProduct(null);
     setIsCartOpen(true);
@@ -254,6 +300,10 @@ function BrowseHome() {
 
   const handleStartCheckout = async () => {
     setCheckoutError('');
+    trackTelemetry('checkout_started', {
+      itemCount: totals.itemCount,
+      valueCents: totals.subtotalCents,
+    });
     if (!isLiveBackendEnabled()) {
       setIsCartOpen(false);
       setIsCheckoutOpen(true);
@@ -268,7 +318,9 @@ function BrowseHome() {
       }
       window.location.assign(session.checkoutUrl);
     } catch (err) {
-      setCheckoutError(err?.message || 'Unable to start checkout right now. Please try again.');
+      const message = err?.message || 'Unable to start checkout right now. Please try again.';
+      trackTelemetry('checkout_error', { errorCode: message });
+      setCheckoutError(message);
       setIsCheckingOut(false);
     }
   };
@@ -288,13 +340,13 @@ function BrowseHome() {
       <RetailNavbar
         positionClass="sticky top-0 z-40 bg-[#FDFBF9]/95 backdrop-blur-md border-b border-[#E9DEC4]/60"
         bagCount={totals.itemCount}
-        onOpenBag={() => setIsCartOpen(true)}
+        onOpenBag={openCartDrawer}
       />
 
       {/* Floating Shopping Bag Trigger */}
       <button
         type="button"
-        onClick={() => setIsCartOpen(true)}
+        onClick={openCartDrawer}
         aria-label="Open shopping bag"
         className="fixed bottom-6 right-6 z-40 bg-[#B8725C] hover:bg-[#AA6767] text-white p-4 rounded-full shadow-2xl transition-all duration-300 transform hover:scale-105 flex items-center justify-center border border-white/20"
       >
@@ -324,6 +376,9 @@ function BrowseHome() {
               href="https://triyadesigns.etsy.com"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackTelemetry('etsy_clickout', { format: 'SHOP', platform: 'etsy' })
+              }
               className="text-[#9A533E] hover:text-[#B8725C] font-medium underline underline-offset-2 inline-flex items-center gap-0.5"
             >
               <span>our Etsy shop</span>
@@ -388,6 +443,7 @@ function BrowseHome() {
                   onClick={() => {
                     setSelectedTag(tag);
                     trackEvent('shop_filter', { tag });
+                    trackTelemetry('tag_filter', { tag });
                   }}
                   className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 ${
                     selectedTag === tag
@@ -525,6 +581,15 @@ function BrowseHome() {
                                       href={url}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={() => {
+                                        if (key === 'etsy') {
+                                          trackTelemetry('etsy_clickout', {
+                                            sku: product.sku,
+                                            format: 'PHYSICAL',
+                                            platform: 'etsy',
+                                          });
+                                        }
+                                      }}
                                       className="hover:text-[#B8725C] underline underline-offset-2 inline-flex items-center gap-0.5"
                                     >
                                       {MARKETPLACE_LABELS[key] || key}
@@ -544,6 +609,18 @@ function BrowseHome() {
                                 href={url}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={() => {
+                                  if (key === 'etsy') {
+                                    const isDigital = (product.tags || []).some((t) =>
+                                      /digital|svg/i.test(t)
+                                    );
+                                    trackTelemetry('etsy_clickout', {
+                                      sku: product.sku,
+                                      format: isDigital ? 'DIGITAL' : 'PHYSICAL',
+                                      platform: 'etsy',
+                                    });
+                                  }
+                                }}
                                 className="flex-1 py-2 px-4 bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#D4C3B0] text-[#2B201D] text-xs font-semibold uppercase tracking-wider rounded-full transition-colors inline-flex items-center justify-center gap-1.5"
                               >
                                 <span>Shop on {MARKETPLACE_LABELS[key] || key}</span>
@@ -694,7 +771,16 @@ function BrowseHome() {
                                 <div className="flex items-center gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => updateCartItemQty(item.lineKey, -1)}
+                                    onClick={() => {
+                                      if (item.quantity <= 1) {
+                                        trackTelemetry('remove_from_cart', {
+                                          sku: item.sku,
+                                          ...(item.variantId ? { variantId: item.variantId } : {}),
+                                          qty: 1,
+                                        });
+                                      }
+                                      updateCartItemQty(item.lineKey, -1);
+                                    }}
                                     className="p-1 rounded-md bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#E9DEC4] text-[#B8725C]"
                                     aria-label="Decrease quantity"
                                   >
@@ -721,7 +807,14 @@ function BrowseHome() {
 
                             <button
                               type="button"
-                              onClick={() => removeCartItem(item.lineKey)}
+                              onClick={() => {
+                                trackTelemetry('remove_from_cart', {
+                                  sku: item.sku,
+                                  ...(item.variantId ? { variantId: item.variantId } : {}),
+                                  qty: item.quantity,
+                                });
+                                removeCartItem(item.lineKey);
+                              }}
                               className="absolute top-3 right-3 text-[#2B201D]/40 hover:text-[#AA6767] transition-colors"
                               aria-label="Remove item"
                             >
@@ -826,7 +919,41 @@ function BrowseHome() {
               </button>
 
               <div className="grid grid-cols-1 md:grid-cols-12">
-                <div className="md:col-span-5 bg-[#FDFBF9] flex items-center justify-center p-6 border-b md:border-b-0 md:border-r border-[#E9DEC4]">
+                <div
+                  className="md:col-span-5 bg-[#FDFBF9] flex items-center justify-center p-6 border-b md:border-b-0 md:border-r border-[#E9DEC4]"
+                  onTouchStart={(e) => {
+                    modalTouchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+                  }}
+                  onTouchEnd={(e) => {
+                    const startX = modalTouchStartXRef.current;
+                    modalTouchStartXRef.current = null;
+                    const endX = e.changedTouches?.[0]?.clientX;
+                    if (typeof startX !== 'number' || typeof endX !== 'number') return;
+                    const deltaX = endX - startX;
+                    if (Math.abs(deltaX) < 30) return;
+                    const variants = selectedProduct.variants || [];
+                    if (variants.length > 1) {
+                      const currentIdx = Math.max(
+                        0,
+                        variants.findIndex((v) => v.id === selectedVariantId)
+                      );
+                      const nextIdx =
+                        deltaX < 0
+                          ? (currentIdx + 1) % variants.length
+                          : (currentIdx - 1 + variants.length) % variants.length;
+                      setSelectedVariantId(variants[nextIdx].id);
+                      trackTelemetry('image_swipe', {
+                        sku: selectedProduct.sku,
+                        imageIndex: nextIdx,
+                      });
+                    } else {
+                      trackTelemetry('image_swipe', {
+                        sku: selectedProduct.sku,
+                        imageIndex: 0,
+                      });
+                    }
+                  }}
+                >
                   <img
                     key={activeModalImageUrl}
                     src={activeModalImageUrl}
@@ -887,7 +1014,13 @@ function BrowseHome() {
                               <button
                                 key={variant.id}
                                 type="button"
-                                onClick={() => setSelectedVariantId(variant.id)}
+                                onClick={() => {
+                                  setSelectedVariantId(variant.id);
+                                  trackTelemetry('variant_select', {
+                                    sku: selectedProduct.sku,
+                                    variantId: variant.id,
+                                  });
+                                }}
                                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium border transition-all ${
                                   isSelected
                                     ? 'bg-[#B8725C] text-white border-[#B8725C] shadow-xs'
@@ -1008,6 +1141,15 @@ function BrowseHome() {
                                     href={url}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={() => {
+                                      if (key === 'etsy') {
+                                        trackTelemetry('etsy_clickout', {
+                                          sku: selectedProduct.sku,
+                                          format: 'PHYSICAL',
+                                          platform: 'etsy',
+                                        });
+                                      }
+                                    }}
                                     className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FDFBF9] hover:bg-[#F4ECE1] border border-[#E9DEC4] text-[#2B201D] font-medium transition-colors"
                                   >
                                     <span>{MARKETPLACE_LABELS[key] || key}</span>
@@ -1028,6 +1170,13 @@ function BrowseHome() {
                             }
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              trackTelemetry('etsy_clickout', {
+                                sku: selectedProduct.sku,
+                                format: 'PHYSICAL',
+                                platform: 'etsy',
+                              })
+                            }
                             className="text-[#9A533E] hover:text-[#B8725C] font-medium underline underline-offset-2 inline-flex items-center gap-0.5"
                           >
                             <span>our Etsy shop</span>
@@ -1046,6 +1195,18 @@ function BrowseHome() {
                               href={url}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() => {
+                                if (key === 'etsy') {
+                                  const isDigital = (selectedProduct.tags || []).some((t) =>
+                                    /digital|svg/i.test(t)
+                                  );
+                                  trackTelemetry('etsy_clickout', {
+                                    sku: selectedProduct.sku,
+                                    format: isDigital ? 'DIGITAL' : 'PHYSICAL',
+                                    platform: 'etsy',
+                                  });
+                                }
+                              }}
                               className="flex-1 py-3 px-6 bg-[#B8725C] hover:bg-[#9A533E] text-white font-semibold text-xs uppercase tracking-widest rounded-full shadow transition-colors inline-flex items-center justify-center gap-2"
                             >
                               <span>Shop on {MARKETPLACE_LABELS[key] || key}</span>
@@ -1063,6 +1224,13 @@ function BrowseHome() {
                           target="_blank"
                           rel="noopener noreferrer"
                           data-testid={`digital-companion-${selectedProduct.sku}`}
+                          onClick={() =>
+                            trackTelemetry('etsy_clickout', {
+                              sku: selectedProduct.sku,
+                              format: 'DIGITAL',
+                              platform: 'etsy',
+                            })
+                          }
                           className="inline-flex items-center gap-1.5 font-medium text-[#9A533E] hover:text-[#B8725C] underline underline-offset-2"
                         >
                           <span>

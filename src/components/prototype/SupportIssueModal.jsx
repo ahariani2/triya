@@ -11,6 +11,7 @@ import {
   isLiveBackendEnabled,
   submitSupportIssue,
 } from '../../services/ecommerceApi';
+import { trackTelemetry } from '../../utils/telemetry';
 
 const ISSUE_CONTEXTS = [
   'Storefront',
@@ -76,6 +77,7 @@ function SupportIssueModal({
         description: description.trim(),
         diagnostics,
       });
+      trackTelemetry('support_submitted', { context: contextArea, outcome: 'submitted' });
       setSubmitted(true);
       return;
     }
@@ -92,6 +94,7 @@ function SupportIssueModal({
         diagnostics,
       });
       if (res.statusCode >= 200 && res.statusCode < 300) {
+        trackTelemetry('support_submitted', { context: contextArea, outcome: 'submitted' });
         setSubmitted(true);
       } else {
         setSubmitError(res.body?.error || 'Unable to send your note right now. Please try again.');

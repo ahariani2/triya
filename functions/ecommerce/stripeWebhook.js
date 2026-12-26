@@ -8,6 +8,7 @@ import {
 import { OrderDocSchema } from '../shared/schemas/order.js';
 import { generateOrderNumber } from '../shared/utils/orderNumber.js';
 import { buildBuyerRefundOrDelayEmail } from './emailTemplates.js';
+import { defaultLogger, deriveErrorCode, logLifecycle } from './logger.js';
 
 export const PROCESSED_EVENT_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 export const RECEIPT_ACCESS_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -56,9 +57,18 @@ export async function handleStripeWebhook({
   stripe,
   sendRefundEmail = null,
   sendEmail = null,
+  logger = defaultLogger,
   nowMs = Date.now(),
 }) {
+  const startMs = Date.now();
+
   if (!rawBody || !signature) {
+    logLifecycle(logger, {
+      fn: 'stripeWebhook',
+      outcome: 'invalid',
+      durationMs: Date.now() - startMs,
+      errorCode: 'missing_signature',
+    });
     return { statusCode: 400, body: { error: 'Missing webhook payload or signature' } };
   }
 
@@ -66,6 +76,12 @@ export async function handleStripeWebhook({
   try {
     event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (err) {
+    logLifecycle(logger, {
+      fn: 'stripeWebhook',
+      outcome: 'rejected',
+      durationMs: Date.now() - startMs,
+      errorCode: 'invalid_signature',
+    });
     return {
       statusCode: 400,
       body: { error: `Invalid Stripe signature: ${err?.message || 'verification failed'}` },
@@ -76,7 +92,9 @@ export async function handleStripeWebhook({
   const nowDate = new Date(nowMs);
   const eventExpiresAt = new Date(nowMs + PROCESSED_EVENT_TTL_MS);
 
-  const txResult = await db.runTransaction(async (tx) => {
+  let txResult;
+  try {
+    txResult = await db.runTransaction(async (tx) => {
     const existingEvent = await tx.get(eventRef);
     if (existingEvent.exists) {
       return { duplicate: true, handled: false, eventType: event.type };
@@ -489,5 +507,27 @@ export async function handleStripeWebhook({
     await dispatchRefundEmail(refundEmailPayload);
   }
 
+  logLifecycle(logger, {
+    fn: 'stripeWebhook',
+    outcome: publicTxResult.duplicate
+      ? 'duplicate'
+      : publicTxResult.handled
+      ? 'ok'
+      : 'ignored',
+    durationMs: Date.now() - startMs,
+    eventType: event.type,
+    ...(publicTxResult.orderId ? { orderId: publicTxResult.orderId } : {}),
+  });
+
   return { statusCode: 200, body: { received: true, ...publicTxResult } };
+  } catch (err) {
+    logLifecycle(logger, {
+      fn: 'stripeWebhook',
+      outcome: 'error',
+      durationMs: Date.now() - startMs,
+      eventType: event?.type,
+      errorCode: deriveErrorCode(err),
+    });
+    throw err;
+  }
 }

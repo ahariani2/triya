@@ -7,6 +7,7 @@ import {
   calculateShippingCents,
   calculateSubtotalCents,
 } from '../shared/utils/money.js';
+import { defaultLogger, deriveErrorCode, logLifecycle } from './logger.js';
 
 export const SHIPPING_TAX_CODE = 'txcd_92010001';
 export const CHECKOUT_INTENT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -94,18 +95,25 @@ export async function handleCreateCheckoutSession({
   db,
   stripe,
   origin = 'https://triyadesigns.com',
+  logger = defaultLogger,
   nowMs = Date.now(),
 }) {
-  if (!isAllowedCheckoutOrigin(origin)) {
-    throw makeHttpError(400, `Disallowed checkout origin: ${String(origin)}`);
-  }
+  const startMs = Date.now();
+  const primarySku = Array.isArray(body?.items) && typeof body.items[0]?.sku === 'string'
+    ? body.items[0].sku.trim()
+    : undefined;
 
-  const parsedReq = CreateCheckoutRequestSchema.safeParse(body);
-  if (!parsedReq.success) {
-    throw makeHttpError(400, 'Invalid checkout payload', parsedReq.error.issues);
-  }
+  try {
+    if (!isAllowedCheckoutOrigin(origin)) {
+      throw makeHttpError(400, `Disallowed checkout origin: ${String(origin)}`);
+    }
 
-  const { items: requestedItems, gift, policyVersion } = parsedReq.data;
+    const parsedReq = CreateCheckoutRequestSchema.safeParse(body);
+    if (!parsedReq.success) {
+      throw makeHttpError(400, 'Invalid checkout payload', parsedReq.error.issues);
+    }
+
+    const { items: requestedItems, gift, policyVersion } = parsedReq.data;
 
   // Aggregate requested quantities per (sku, variantId) to guard against split-line oversell
   const requestedQtyByVariant = new Map();
@@ -278,9 +286,31 @@ export async function handleCreateCheckoutSession({
 
   await intentRef.update({ stripeSessionId: session.id });
 
+  logLifecycle(logger, {
+    fn: 'createCheckoutSession',
+    outcome: 'ok',
+    durationMs: Date.now() - startMs,
+    ...(primarySku ? { sku: primarySku } : {}),
+    intentId,
+    itemCount: snapshotItems.length,
+    subtotalCents,
+  });
+
   return {
     intentId,
     stripeSessionId: session.id,
     checkoutUrl: session.url,
   };
+  } catch (err) {
+    const statusCode = err?.statusCode;
+    const outcome = statusCode && statusCode < 500 ? 'rejected' : 'error';
+    logLifecycle(logger, {
+      fn: 'createCheckoutSession',
+      outcome,
+      durationMs: Date.now() - startMs,
+      ...(primarySku ? { sku: primarySku } : {}),
+      errorCode: deriveErrorCode(err),
+    });
+    throw err;
+  }
 }

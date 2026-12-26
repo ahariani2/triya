@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle, ArrowLeft, ExternalLink } from 'lucide-react';
 import RetailNavbar from '../components/retail/RetailNavbar';
 import RetailFooter from '../components/retail/RetailFooter';
+import { trackTelemetry } from '../utils/telemetry';
 
 const ETSY_SHOP_URL = 'https://triyadesigns.etsy.com';
 
@@ -34,6 +36,10 @@ const FAQ_ITEMS = [
 ];
 
 function FaqPage() {
+  useEffect(() => {
+    trackTelemetry('faq_view', { path: '/faq' });
+  }, []);
+
   return (
     <div className="flex flex-col min-h-screen bg-[#FDFBF9] text-[#2B201D]">
       <RetailNavbar positionClass="sticky top-0 z-40 bg-[#FDFBF9]/95 backdrop-blur-md border-b border-[#E9DEC4]/60" />
@@ -43,6 +49,7 @@ function FaqPage() {
           <div className="text-center space-y-2">
             <Link
               to="/browse"
+              onClick={() => trackTelemetry('faq_deflected', { faqId: 'back_to_shop' })}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B8725C] hover:text-[#AA6767]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -72,6 +79,9 @@ function FaqPage() {
                     href={ETSY_SHOP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackTelemetry('etsy_clickout', { format: 'SHOP', platform: 'etsy' })
+                    }
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A533E] hover:text-[#B8725C] underline underline-offset-2 pt-1"
                   >
                     <span>Visit our Etsy shop</span>
@@ -89,13 +99,21 @@ function FaqPage() {
                 <Link to="/policies/terms">Terms of Service</Link>
                 <Link to="/policies/returns">Shipping &amp; Returns</Link>
                 <Link to="/policies/privacy">Privacy Policy</Link>
-                <Link to="/order/lookup">Track Your Order</Link>
+                <Link
+                  to="/order/lookup"
+                  onClick={() => trackTelemetry('faq_deflected', { faqId: 'order_lookup' })}
+                >
+                  Track Your Order
+                </Link>
               </div>
             </div>
             <a
               href="https://triyadesigns.etsy.com"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackTelemetry('etsy_clickout', { format: 'SHOP', platform: 'etsy' })
+              }
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#D4C3B0] text-[#3B2A22] font-semibold hover:bg-[#FDFBF9]"
             >
               <span>International? Shop on Etsy</span>

@@ -8,6 +8,7 @@ import {
   buildBuyerOrderShippedEmail,
   buildBuyerRefundOrDelayEmail,
 } from './emailTemplates.js';
+import { defaultLogger, deriveErrorCode, logLifecycle } from './logger.js';
 
 const UpdateFulfillmentRequestSchema = z.discriminatedUnion('action', [
   z
@@ -52,20 +53,25 @@ export async function handleAdminUpdateFulfillment({
   body,
   db,
   sendEmail = null,
+  logger = defaultLogger,
   nowMs = Date.now(),
 }) {
-  const admin = assertVerifiedAdmin(authToken);
-  const parsed = UpdateFulfillmentRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    const err = new Error('Invalid fulfillment update payload');
-    err.statusCode = 400;
-    err.details = parsed.error.issues;
-    throw err;
-  }
+  const startMs = Date.now();
+  const requestedOrderId = typeof body?.orderId === 'string' ? body.orderId.trim() : undefined;
 
-  const req = parsed.data;
-  const nowDate = new Date(nowMs);
-  const orderRef = db.collection('orders').doc(req.orderId);
+  try {
+    const admin = assertVerifiedAdmin(authToken);
+    const parsed = UpdateFulfillmentRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      const err = new Error('Invalid fulfillment update payload');
+      err.statusCode = 400;
+      err.details = parsed.error.issues;
+      throw err;
+    }
+
+    const req = parsed.data;
+    const nowDate = new Date(nowMs);
+    const orderRef = db.collection('orders').doc(req.orderId);
 
   const txResult = await db.runTransaction(async (tx) => {
     const snap = await tx.get(orderRef);
@@ -219,6 +225,14 @@ export async function handleAdminUpdateFulfillment({
     }
   }
 
+  logLifecycle(logger, {
+    fn: 'adminUpdateFulfillment',
+    outcome: 'ok',
+    durationMs: Date.now() - startMs,
+    orderId: req.orderId,
+    action: req.action,
+  });
+
   return {
     statusCode: 200,
     body: {
@@ -228,4 +242,16 @@ export async function handleAdminUpdateFulfillment({
       ...(txResult.shipment ? { shipment: txResult.shipment } : {}),
     },
   };
+  } catch (err) {
+    const statusCode = err?.statusCode;
+    const outcome = statusCode === 409 ? 'conflict' : statusCode && statusCode < 500 ? 'rejected' : 'error';
+    logLifecycle(logger, {
+      fn: 'adminUpdateFulfillment',
+      outcome,
+      durationMs: Date.now() - startMs,
+      ...(requestedOrderId ? { orderId: requestedOrderId } : {}),
+      errorCode: deriveErrorCode(err),
+    });
+    throw err;
+  }
 }

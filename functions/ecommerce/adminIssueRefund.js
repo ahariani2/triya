@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FulfillmentStatus } from '../shared/schemas/enums.js';
 import { assertVerifiedAdmin } from './adminAuth.js';
+import { defaultLogger, deriveErrorCode, logLifecycle } from './logger.js';
 
 const IssueRefundRequestSchema = z
   .object({
@@ -24,21 +25,26 @@ export async function handleAdminIssueRefund({
   body,
   db,
   stripe,
+  logger = defaultLogger,
   nowMs = Date.now(),
 }) {
-  assertVerifiedAdmin(authToken);
+  const startMs = Date.now();
+  const requestedOrderId = typeof body?.orderId === 'string' ? body.orderId.trim() : undefined;
 
-  const parsed = IssueRefundRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    const err = new Error('Invalid refund request payload');
-    err.statusCode = 400;
-    err.details = parsed.error.issues;
-    throw err;
-  }
+  try {
+    assertVerifiedAdmin(authToken);
 
-  const { orderId, amountCents, idempotencyKey, restockInventory, reason } = parsed.data;
-  const nowDate = new Date(nowMs);
-  const orderRef = db.collection('orders').doc(orderId);
+    const parsed = IssueRefundRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      const err = new Error('Invalid refund request payload');
+      err.statusCode = 400;
+      err.details = parsed.error.issues;
+      throw err;
+    }
+
+    const { orderId, amountCents, idempotencyKey, restockInventory, reason } = parsed.data;
+    const nowDate = new Date(nowMs);
+    const orderRef = db.collection('orders').doc(orderId);
 
   const lockResult = await db.runTransaction(async (tx) => {
     const snap = await tx.get(orderRef);
@@ -82,6 +88,12 @@ export async function handleAdminIssueRefund({
   });
 
   if (lockResult.alreadyLocked) {
+    logLifecycle(logger, {
+      fn: 'adminIssueRefund',
+      outcome: 'duplicate',
+      durationMs: Date.now() - startMs,
+      orderId,
+    });
     return {
       statusCode: 200,
       body: { ok: true, duplicate: true, orderId, idempotencyKey },
@@ -163,6 +175,16 @@ export async function handleAdminIssueRefund({
     });
   }
 
+  logLifecycle(logger, {
+    fn: 'adminIssueRefund',
+    outcome: 'ok',
+    durationMs: Date.now() - startMs,
+    orderId,
+    refundId: refund.id,
+    amountCents,
+    restockedCount: restockedSkus.length,
+  });
+
   return {
     statusCode: 200,
     body: {
@@ -174,4 +196,16 @@ export async function handleAdminIssueRefund({
       restockedSkus,
     },
   };
+  } catch (err) {
+    const statusCode = err?.statusCode;
+    const outcome = statusCode === 409 ? 'conflict' : statusCode && statusCode < 500 ? 'rejected' : 'error';
+    logLifecycle(logger, {
+      fn: 'adminIssueRefund',
+      outcome,
+      durationMs: Date.now() - startMs,
+      ...(requestedOrderId ? { orderId: requestedOrderId } : {}),
+      errorCode: deriveErrorCode(err),
+    });
+    throw err;
+  }
 }
